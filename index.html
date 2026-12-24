@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="草漯國小校內英語檢定練習系統：支援初級至優級字母書寫辨識、發音跟讀、聽寫辨認與 20 題模擬試題。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>草漯國小校內英語檢定練習系統</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏫</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- 輕量級 OCR 引擎 Tesseract.js 供初級字母書寫自動辨識 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --success-border: #86efac;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --danger-border: #fca5a5;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --warning-border: #fcd34d;
+      --info: #0369a1;
+      --info-bg: #e0f2fe;
+      --info-border: #7dd3fc;
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(180deg, #e0f2fe 0%, var(--bg) 260px);
+      color: var(--text);
+      min-height: 100vh;
+      font-family: "Plus Jakarta Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: 1.55;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px 16px 40px;
+    }
+
+    /* 頁首 */
+    .header {
+      background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+      color: #fff;
+      padding: 16px 22px;
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 10px 26px rgba(29, 78, 216, 0.22);
+      margin-bottom: 18px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .device-meta {
+      font-size: 0.82rem;
+      opacity: 0.9;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-tag {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .user-info {
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .user-pill {
+      background: rgba(255, 255, 255, 0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    /* 卡片與提示條 */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-soft);
+    }
+
+    .banner {
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.94rem;
+      font-weight: 500;
+    }
+
+    .banner-warn {
+      background: var(--warning-bg);
+      border: 1px solid var(--warning-border);
+      color: #78350f;
+    }
+
+    .banner-info {
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      color: #0c4a6e;
+    }
+
+    .banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 按鈕系統 */
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 1rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      user-select: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.2); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-success { background: #16a34a; color: #fff; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.2); }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .btn-warning { background: #d97706; color: #fff; }
+    .btn-warning:hover:not(:disabled) { background: #b45309; }
+    .btn-outline { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
+    .btn-outline:hover:not(:disabled) { background: var(--primary-soft); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); padding: 8px 12px; min-height: 36px; }
+    .btn-ghost:hover:not(:disabled) { background: rgba(15, 23, 42, 0.06); }
+    .btn-header { background: rgba(255, 255, 255, 0.18); color: #fff; min-height: 38px; padding: 7px 14px; font-size: 0.9rem; }
+    .btn-header:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+    .btn-header-danger { background: rgba(239, 68, 68, 0.88); color: #fff; min-height: 38px; padding: 7px 14px; font-size: 0.9rem; }
+    .btn-header-danger:hover:not(:disabled) { background: #dc2626; }
+    .btn-sm { padding: 8px 14px; font-size: 0.9rem; border-radius: 10px; min-height: 38px; }
+    .btn-lg { padding: 15px 24px; font-size: 1.08rem; min-height: 54px; }
+
+    /* 錄音狀態動畫 */
+    .btn-recording {
+      background: #dc2626 !important;
+      color: #fff !important;
+      animation: micPulse 1.3s infinite;
+    }
+
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      70% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    /* 表單元素 */
+    .form-label {
+      display: block;
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      padding: 13px 15px;
+      font-size: 1.05rem;
+      font-family: inherit;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+      outline: none;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+
+    /* 網格佈局 */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+    /* 檢定級別卡片 */
+    .level-card {
+      text-align: center;
+      padding: 20px 14px;
+      border-radius: 16px;
+      cursor: pointer;
+      border: 2px solid var(--border-soft);
+      background: var(--surface-subtle);
+      transition: all 0.16s ease;
+    }
+
+    .level-card:hover {
+      border-color: var(--primary-border);
+      background: #fff;
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .level-card.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      box-shadow: 0 6px 18px rgba(29, 78, 216, 0.14);
+    }
+
+    .level-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: #dbeafe;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .level-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .level-desc {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+
+    /* 手寫板（含四線三格背景輔助線，不污染 OCR 像素） */
+    .canvas-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .canvas-stage {
+      position: relative;
+      display: inline-block;
+      border: 3px dashed var(--primary);
+      border-radius: 16px;
+      background: #ffffff;
+      overflow: hidden;
+      box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .penmanship-guides {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .penmanship-guides::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 24%;
+      height: 52%;
+      border-top: 1.5px solid rgba(37, 99, 235, 0.18);
+      border-bottom: 2px solid rgba(220, 38, 38, 0.22);
+    }
+
+    .penmanship-guides::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      border-top: 1.5px dashed rgba(37, 99, 235, 0.22);
+    }
+
+    canvas.draw-pad {
+      display: block;
+      position: relative;
+      z-index: 2;
+      background: transparent;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .canvas-tip {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* 題目顯示區 */
+    .big-display {
+      font-size: clamp(2.4rem, 7vw, 3.8rem);
+      font-weight: 800;
+      color: var(--primary);
+      text-align: center;
+      margin: 10px 0 6px;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      word-break: break-word;
+    }
+
+    .sub-display {
+      font-size: 1.12rem;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .live-transcript {
+      margin: 12px auto 0;
+      max-width: 520px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px dashed var(--border);
+      text-align: center;
+      font-size: 0.96rem;
+      color: var(--text-secondary);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 進度條 */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* 選擇題按鈕 */
+    .opt-btn {
+      padding: 18px 14px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: inherit;
+      border-radius: 14px;
+      border: 2px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      width: 100%;
+      transition: all 0.14s ease;
+      min-height: 68px;
+    }
+
+    .opt-btn:hover:not(:disabled) {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .opt-btn:disabled {
+      cursor: default;
+    }
+
+    .opt-btn.opt-correct {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .opt-btn.opt-wrong {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .opt-zh {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    /* 回饋框 */
+    .feedback-box {
+      padding: 14px 18px;
+      border-radius: 14px;
+      margin-top: 16px;
+      font-weight: 700;
+      text-align: center;
+      font-size: 1.02rem;
+      line-height: 1.5;
+    }
+
+    .fb-ok { background: var(--success-bg); color: #166534; border: 1px solid var(--success-border); }
+    .fb-err { background: var(--danger-bg); color: #991b1b; border: 1px solid var(--danger-border); }
+    .fb-info { background: var(--info-bg); color: #075985; border: 1px solid var(--info-border); }
+
+    /* 徽章與表格 */
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-pass { background: var(--success-bg); color: #166534; }
+    .badge-fail { background: var(--danger-bg); color: #991b1b; }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      margin-top: 10px;
+      margin-bottom: 20px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      min-width: 520px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--border-soft);
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .stat-label {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    /* 二次確認彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+    }
+
+    .modal {
+      background: #fff;
+      padding: 26px 24px;
+      border-radius: 20px;
+      max-width: 430px;
+      width: 100%;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+    }
+
+    .modal h3 {
+      margin: 0 0 10px;
+      font-size: 1.25rem;
+      color: var(--danger);
+    }
+
+    .modal p {
+      margin: 0 0 20px;
+      color: var(--text-secondary);
+      font-size: 0.96rem;
+    }
+
+    .helper-list {
+      text-align: left;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-top: 14px;
+    }
+
+    .helper-list summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .helper-list ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+
+    .helper-list li {
+      margin-bottom: 4px;
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 768px) {
+      .container { padding: 12px 12px 32px; }
+      .card { padding: 18px 16px; border-radius: 16px; }
+      .header { padding: 14px 16px; border-radius: 16px; }
+      .brand-title { font-size: 1.14rem; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .grid-2 { grid-template-columns: 1fr; gap: 10px; }
+      .stat-row { grid-template-columns: 1fr; }
+      .btn-lg { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 頁首 -->
+  <header class="header">
+    <div>
+      <h1 class="brand-title">🏫 草漯國小校內英語檢定練習系統</h1>
+      <div class="device-meta">
+        <span id="device-hint"></span>
+        <span id="connection-badge" class="mode-tag"></span>
+      </div>
+    </div>
+    <div id="header-user" class="user-info hidden">
+      <span id="user-label" class="user-pill"></span>
+      <button id="btn-open-records" class="btn btn-header" type="button" onclick="openRecords()">📊 我的紀錄</button>
+      <button id="btn-logout" class="btn btn-header-danger" type="button" onclick="logout()">登出</button>
+    </div>
+  </header>
+
+  <!-- 瀏覽器環境提醒（例如 LINE/FB 內建瀏覽器） -->
+  <div id="env-banner" class="banner banner-warn hidden" role="alert">
+    <span id="env-banner-text"></span>
+    <div class="banner-actions">
+      <button class="btn btn-sm btn-ghost" type="button" onclick="dismissBanner('env-banner')">關閉</button>
+    </div>
+  </div>
+
+  <!-- 智慧麥克風狀態提示條（僅在發音頁且必要時顯示，成功啟動辨識即自動隱藏） -->
+  <div id="mic-banner" class="banner banner-info hidden" role="status">
+    <span id="mic-banner-text"></span>
+    <div class="banner-actions">
+      <button id="mic-banner-action" class="btn btn-sm btn-primary hidden" type="button" onclick="requestMicPermissionDesktop()">測試麥克風</button>
+      <button class="btn btn-sm btn-ghost" type="button" onclick="dismissBanner('mic-banner')">略過</button>
+    </div>
+  </div>
+
+  <!-- 1. 登入畫面 -->
+  <main>
+    <section id="view-login" class="card" style="max-width:480px; margin: 24px auto;">
+      <h2 style="text-align:center; margin:0 0 6px; color:var(--primary); font-size:1.45rem;">學生帳號登入</h2>
+      <p style="text-align:center; margin:0 0 20px; color:var(--text-secondary); font-size:0.92rem;">請輸入校內學號與密碼開始練習</p>
+
+      <!-- 若尚未填入 GAS_API_URL，顯示給管理者看的友善提示 -->
+      <div id="api-setup-notice" class="banner banner-warn hidden" style="margin-bottom:16px;">
+        <div>
+          <strong>⚠️ 尚未設定後端 GAS API 網址</strong><br>
+          <span style="font-size:0.86rem;">請於本檔案 <code>APP_CONFIG.GAS_API_URL</code> 填入已部署的 Google Apps Script <code>/exec</code> 網址；或先使用下方體驗模式測試介面與語音功能。</span>
+        </div>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <label class="form-label" for="login-id">學號（帳號）</label>
+        <input type="text" id="login-id" inputmode="text" autocomplete="username" placeholder="請輸入學號" required>
+
+        <label class="form-label" for="login-pwd">密碼</label>
+        <input type="password" id="login-pwd" autocomplete="current-password" placeholder="預設密碼：caota4830160" required>
+
+        <button id="btn-login-submit" class="btn btn-primary btn-lg" style="width:100%;" type="submit">登入系統</button>
+      </form>
+
+      <div id="demo-login-wrap" class="hidden" style="margin-top:12px;">
+        <button id="btn-demo-login" class="btn btn-outline" style="width:100%;" type="button" onclick="enterDemoMode()">🧪 體驗離線預覽模式（不寫入雲端試算表）</button>
+      </div>
+
+      <div id="login-msg" class="feedback-box fb-err hidden" role="alert"></div>
+    </section>
+
+    <!-- 2. 主選單畫面 -->
+    <section id="view-home" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>請選擇檢定級別（不限年級，自由挑戰）</h2>
+        </div>
+        <div class="grid-4" id="level-grid">
+          <div class="level-card" data-level="初級" onclick="selectLevel('初級')">
+            <span class="level-badge">Level 1</span>
+            <div class="level-title">初級</div>
+            <div class="level-desc">三~六年級<br>字母書寫 / 發音 / 聽寫</div>
+          </div>
+          <div class="level-card" data-level="中級" onclick="selectLevel('中級')">
+            <span class="level-badge">Level 2</span>
+            <div class="level-title">中級</div>
+            <div class="level-desc">四~六年級<br>100 單字聽寫 / 發音</div>
+          </div>
+          <div class="level-card" data-level="高級" onclick="selectLevel('高級')">
+            <span class="level-badge">Level 3</span>
+            <div class="level-title">高級</div>
+            <div class="level-desc">五~六年級<br>100 單字聽寫 / 發音</div>
+          </div>
+          <div class="level-card" data-level="優級" onclick="selectLevel('優級')">
+            <span class="level-badge">Level 4</span>
+            <div class="level-title">優級</div>
+            <div class="level-desc">五~六年級<br>100 單字聽寫 / 發音</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="level-actions" class="card hidden">
+        <div class="section-head">
+          <h2>已選擇：<span id="selected-level-name" style="color:var(--primary);"></span></h2>
+        </div>
+        <div class="grid-2" id="action-buttons"></div>
+      </div>
+    </section>
+
+    <!-- 3. 練習區畫面 -->
+    <section id="view-practice" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2 id="practice-title"></h2>
+          <button class="btn btn-sm btn-outline" type="button" onclick="goHome()">← 返回選單</button>
+        </div>
+        <div id="practice-body"></div>
+        <div id="practice-feedback" class="feedback-box hidden" role="status"></div>
+      </div>
+    </section>
+
+    <!-- 4. 模擬試題區畫面 -->
+    <section id="view-mock" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2 id="mock-title"></h2>
+          <button class="btn btn-sm btn-outline" type="button" onclick="confirmExitMock()">← 中止測驗</button>
+        </div>
+        <div id="mock-progress" style="color:var(--text-secondary); margin-bottom:8px; font-weight:700; font-size:0.96rem;"></div>
+        <div class="progress-track">
+          <div id="mock-progress-fill" class="progress-fill" style="width:0%;"></div>
+        </div>
+        <div id="mock-body"></div>
+        <div id="mock-feedback" class="feedback-box hidden" role="status"></div>
+      </div>
+    </section>
+
+    <!-- 5. 我的紀錄畫面 -->
+    <section id="view-records" class="hidden">
+      <div class="card">
+        <div class="section-head">
+          <h2>📊 我的學習紀錄</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-refresh-records" class="btn btn-sm btn-outline" type="button" onclick="openRecords()">🔄 重新整理</button>
+            <button id="btn-show-clear" class="btn btn-sm btn-danger" type="button" onclick="showClearModal()">🗑 清除所有紀錄</button>
+            <button class="btn btn-sm btn-outline" type="button" onclick="goHome()">← 返回選單</button>
+          </div>
+        </div>
+
+        <div id="records-status" class="feedback-box fb-info hidden"></div>
+
+        <div class="stat-row" id="records-summary">
+          <div class="stat-box">
+            <div class="stat-num" id="stat-mock-total">-</div>
+            <div class="stat-label">模擬試題次數</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="stat-mock-pass" style="color:var(--success);">-</div>
+            <div class="stat-label">模擬考通過（≥90%）</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="stat-practice-total">-</div>
+            <div class="stat-label">累積練習次數</div>
+          </div>
+        </div>
+
+        <h3 style="margin:12px 0 6px;">模擬試題紀錄（門檻 90% 通過，顯示最近 50 筆）</h3>
+        <div class="table-wrap">
+          <table id="tbl-mock">
+            <thead>
+              <tr><th>時間</th><th>級別</th><th>答對/總數</th><th>正確率</th><th>通過</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h3 style="margin:16px 0 6px;">練習紀錄（最近 50 筆）</h3>
+        <div class="table-wrap">
+          <table id="tbl-practice">
+            <thead>
+              <tr><th>時間</th><th>級別</th><th>類型</th><th>題目</th><th>結果</th><th>通過</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 清除紀錄二次確認視窗 -->
+<div id="clear-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title">
+  <div class="modal">
+    <h3 id="clear-modal-title">⚠️ 確定要清除所有紀錄嗎？</h3>
+    <p>按下「確定永久刪除」後，您留在雲端試算表中的所有<strong>練習紀錄</strong>與<strong>模擬試題紀錄</strong>將會被永久刪除，無法復原！</p>
+    <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+      <button class="btn btn-outline" type="button" onclick="hideClearModal()">取消</button>
+      <button id="btn-confirm-clear" class="btn btn-danger" type="button" onclick="executeClearRecords()">確定永久刪除</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 0. 系統設定（部署後請填入您的 GAS Web App URL） ====================
+const APP_CONFIG = {
+  // ★ 請將部署完成後的 Google Apps Script 網頁應用程式網址貼在此處（以 /exec 結尾）★
+  // 範例：'https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxx/exec'
+  GAS_API_URL: 'https://script.google.com/macros/s/AKfycby79B3W12BBDF1bs24WGQZXhGD1zsdaTNyJp0azLIThsgMqz3am6Mh5RHEAyxgyeOxp/exec',
+  REQUEST_TIMEOUT_MS: 20000
+};
+
+// 支援透過網址參數 ?api=https://script.google.com/macros/s/.../exec 進行測試覆寫
+(function applyQueryApiOverride() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const apiParam = (params.get('api') || '').trim();
+    if (apiParam && /^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/i.test(apiParam)) {
+      APP_CONFIG.GAS_API_URL = apiParam;
+    }
+  } catch (_e) {}
+})();
+
+// ==================== 1. 完整內建題庫（初級字母 + 中/高/優各 100 單字） ====================
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+// 單一字母發音同音容錯對照表（針對 Web Speech API 英文辨識常見轉寫）
+const LETTER_HOMOPHONES = {
+  A: ["a", "hey", "eh", "ay", "aye"],
+  B: ["b", "be", "bee", "bea"],
+  C: ["c", "see", "sea", "si"],
+  D: ["d", "dee", "de"],
+  E: ["e", "ee", "he"],
+  F: ["f", "eff", "ef"],
+  G: ["g", "gee", "ji"],
+  H: ["h", "aitch", "age", "each"],
+  I: ["i", "eye", "aye"],
+  J: ["j", "jay"],
+  K: ["k", "kay", "ok", "okay"],
+  L: ["l", "el", "ell"],
+  M: ["m", "em"],
+  N: ["n", "en", "in"],
+  O: ["o", "oh", "owe"],
+  P: ["p", "pee", "pea"],
+  Q: ["q", "cue", "queue", "kew"],
+  R: ["r", "are", "ar", "our"],
+  S: ["s", "ess", "es"],
+  T: ["t", "tea", "tee"],
+  U: ["u", "you", "ew", "ewe"],
+  V: ["v", "vee", "we"],
+  W: ["w", "double u", "double you", "doubleu"],
+  X: ["x", "ex", "eggs"],
+  Y: ["y", "why", "wye"],
+  Z: ["z", "zee", "zed", "zi"]
+};
+
+// 中級 100 單字
+const VOCAB_MID = [
+  {w:"name",zh:"名字"},{w:"this",zh:"這個"},{w:"that",zh:"那個"},{w:"book",zh:"書"},{w:"pencil",zh:"鉛筆"},
+  {w:"eraser",zh:"橡皮擦"},{w:"bag",zh:"提袋"},{w:"marker",zh:"麥克筆"},{w:"ruler",zh:"尺"},{w:"color",zh:"顏色"},
+  {w:"blue",zh:"藍色"},{w:"green",zh:"綠色"},{w:"red",zh:"紅色"},{w:"black",zh:"黑色"},{w:"pink",zh:"粉紅色"},
+  {w:"yellow",zh:"黃色"},{w:"tall",zh:"高的"},{w:"short",zh:"矮的"},{w:"fat",zh:"胖的"},{w:"thin",zh:"瘦的"},
+  {w:"big",zh:"大的"},{w:"small",zh:"小的"},{w:"bird",zh:"鳥"},{w:"cat",zh:"貓"},{w:"rabbit",zh:"兔子"},
+  {w:"who",zh:"誰"},{w:"father",zh:"爸爸"},{w:"mother",zh:"媽媽"},{w:"brother",zh:"兄(弟)"},{w:"sister",zh:"姊(妹)"},
+  {w:"grandpa",zh:"爺爺"},{w:"grandma",zh:"奶奶"},{w:"cook",zh:"廚師"},{w:"teacher",zh:"老師"},{w:"student",zh:"學生"},
+  {w:"doctor",zh:"醫生"},{w:"nurse",zh:"護理師"},{w:"happy",zh:"快樂的"},{w:"angry",zh:"生氣的"},{w:"hungry",zh:"飢餓的"},
+  {w:"sad",zh:"難過的"},{w:"sick",zh:"生病的"},{w:"tired",zh:"疲倦的"},{w:"bored",zh:"無聊的"},{w:"can",zh:"能"},
+  {w:"swim",zh:"游泳"},{w:"dance",zh:"跳舞"},{w:"draw",zh:"畫"},{w:"fly",zh:"飛"},{w:"jump",zh:"跳"},
+  {w:"read",zh:"閱讀"},{w:"sing",zh:"唱"},{w:"these",zh:"這些"},{w:"those",zh:"那些"},{w:"apple",zh:"蘋果"},
+  {w:"banana",zh:"香蕉"},{w:"orange",zh:"柳橙"},{w:"papaya",zh:"木瓜"},{w:"watermelon",zh:"西瓜"},{w:"grape",zh:"葡萄"},
+  {w:"like",zh:"喜歡"},{w:"yummy",zh:"好吃的"},{w:"want",zh:"想要"},{w:"hot dog",zh:"熱狗"},{w:"cupcake",zh:"杯子蛋糕"},
+  {w:"bread",zh:"麵包"},{w:"egg",zh:"蛋"},{w:"I",zh:"我"},{w:"you",zh:"你"},{w:"he",zh:"他"},
+  {w:"she",zh:"她"},{w:"please",zh:"請"},{w:"try",zh:"嘗試"},{w:"again",zh:"再一次"},{w:"know",zh:"知道"},
+  {w:"birthday",zh:"生日"},{w:"flower",zh:"花"},{w:"gift",zh:"禮物"},{w:"moon",zh:"月亮"},{w:"moon cake",zh:"月餅"},
+  {w:"one",zh:"一"},{w:"two",zh:"二"},{w:"three",zh:"三"},{w:"four",zh:"四"},{w:"five",zh:"五"},
+  {w:"six",zh:"六"},{w:"seven",zh:"七"},{w:"eight",zh:"八"},{w:"nine",zh:"九"},{w:"ten",zh:"十"},
+  {w:"eleven",zh:"十一"},{w:"twelve",zh:"十二"},{w:"thirteen",zh:"十三"},{w:"fourteen",zh:"十四"},{w:"fifteen",zh:"十五"},
+  {w:"sixteen",zh:"十六"},{w:"seventeen",zh:"十七"},{w:"eighteen",zh:"十八"},{w:"nineteen",zh:"十九"},{w:"twenty",zh:"二十"}
+];
+
+// 高級 100 單字
+const VOCAB_HIGH = [
+  {w:"time",zh:"時間"},{w:"milk",zh:"牛奶"},{w:"cake",zh:"蛋糕"},{w:"juice",zh:"果汁"},{w:"hot dog",zh:"熱狗"},
+  {w:"chocolate",zh:"巧克力"},{w:"school",zh:"學校"},{w:"home",zh:"家"},{w:"zoo",zh:"動物園"},{w:"park",zh:"公園"},
+  {w:"read",zh:"閱讀"},{w:"run",zh:"跑"},{w:"jump",zh:"跳"},{w:"write",zh:"寫"},{w:"draw",zh:"畫"},
+  {w:"cook",zh:"煮"},{w:"sing",zh:"唱歌"},{w:"dance",zh:"跳舞"},{w:"breakfast",zh:"早餐"},{w:"lunch",zh:"午餐"},
+  {w:"dinner",zh:"晚餐"},{w:"study",zh:"讀書"},{w:"sleep",zh:"睡覺"},{w:"watch TV",zh:"看電視"},{w:"fly a kite",zh:"放風箏"},
+  {w:"go shopping",zh:"去購物"},{w:"go hiking",zh:"去健行"},{w:"swim",zh:"游泳"},{w:"ride a bike",zh:"騎腳踏車"},{w:"sunny",zh:"晴朗的"},
+  {w:"rainy",zh:"下雨的"},{w:"hot",zh:"炎熱的"},{w:"cold",zh:"寒冷的"},{w:"cool",zh:"涼爽的"},{w:"warm",zh:"溫暖的"},
+  {w:"banana",zh:"香蕉"},{w:"orange",zh:"柳橙"},{w:"noodles",zh:"麵條"},{w:"hamburger",zh:"漢堡"},{w:"sandwich",zh:"三明治"},
+  {w:"living room",zh:"客廳"},{w:"dining room",zh:"飯廳"},{w:"kitchen",zh:"廚房"},{w:"bedroom",zh:"臥房"},{w:"bathroom",zh:"浴室"},
+  {w:"Sunday",zh:"星期日"},{w:"Monday",zh:"星期一"},{w:"Tuesday",zh:"星期二"},{w:"Wednesday",zh:"星期三"},{w:"Thursday",zh:"星期四"},
+  {w:"Friday",zh:"星期五"},{w:"Saturday",zh:"星期六"},{w:"on foot",zh:"走路"},{w:"by taxi",zh:"搭計程車"},{w:"by scooter",zh:"搭乘機車"},
+  {w:"by car",zh:"搭乘汽車"},{w:"by bus",zh:"搭公車"},{w:"by train",zh:"搭火車"},{w:"by MRT",zh:"搭捷運"},{w:"head",zh:"頭"},
+  {w:"hand",zh:"手"},{w:"arm",zh:"手臂"},{w:"leg",zh:"腿"},{w:"get up",zh:"起床"},{w:"go to bed",zh:"上床睡覺"},
+  {w:"comb your hair",zh:"梳頭髮"},{w:"wash your face",zh:"洗臉"},{w:"brush your teeth",zh:"刷牙"},{w:"do my homework",zh:"做功課"},{w:"surf the Internet",zh:"上網"},
+  {w:"listen to music",zh:"聽音樂"},{w:"play the recorder",zh:"吹奏直笛"},{w:"play basketball",zh:"打籃球"},{w:"Taiwan",zh:"臺灣"},{w:"Japan",zh:"日本"},
+  {w:"France",zh:"法國"},{w:"the USA",zh:"美國"},{w:"the UK",zh:"英國"},{w:"Chinese",zh:"國語"},{w:"English",zh:"英語"},
+  {w:"math",zh:"數學"},{w:"music",zh:"音樂"},{w:"PE",zh:"體育"},{w:"tiger",zh:"老虎"},{w:"lion",zh:"獅子"},
+  {w:"turtle",zh:"烏龜"},{w:"beetle",zh:"甲蟲"},{w:"horse",zh:"馬"},{w:"hippo",zh:"河馬"},{w:"tea",zh:"茶"},
+  {w:"water",zh:"水"},{w:"pizza",zh:"披薩"},{w:"chicken",zh:"雞肉"},{w:"ice cream",zh:"冰淇淋"},{w:"doctor",zh:"醫生"},
+  {w:"nurse",zh:"護士"},{w:"cook",zh:"廚師"},{w:"scientist",zh:"科學家"},{w:"farmer",zh:"農夫"},{w:"singer",zh:"歌手"}
+];
+
+// 優級 100 單字
+const VOCAB_SUP = [
+  {w:"address",zh:"住址"},{w:"alphabet",zh:"字母"},{w:"ambulance",zh:"救護車"},{w:"apartment",zh:"公寓"},{w:"badminton",zh:"羽毛球"},
+  {w:"blackboard",zh:"黑板"},{w:"building",zh:"建築物"},{w:"business",zh:"生意"},{w:"careless",zh:"粗心的"},{w:"cockroach",zh:"蟑螂"},
+  {w:"comfortable",zh:"舒適的"},{w:"conversation",zh:"對話"},{w:"countryside",zh:"鄉村"},{w:"dangerous",zh:"危險的"},{w:"dictionary",zh:"字典"},
+  {w:"document",zh:"文件"},{w:"doughnut",zh:"甜甜圈"},{w:"education",zh:"教育"},{w:"encourage",zh:"鼓勵"},{w:"envelope",zh:"信封"},
+  {w:"excellent",zh:"傑出的"},{w:"expensive",zh:"貴的"},{w:"fantastic",zh:"奇異的"},{w:"flashlight",zh:"手電筒"},{w:"foreigner",zh:"外國人"},
+  {w:"friendship",zh:"友誼"},{w:"government",zh:"政府"},{w:"guess",zh:"猜測"},{w:"guest",zh:"客人"},{w:"happen",zh:"發生"},
+  {w:"health",zh:"健康"},{w:"history",zh:"歷史"},{w:"holiday",zh:"假日"},{w:"important",zh:"重要的"},{w:"information",zh:"資訊消息"},
+  {w:"interview",zh:"面試"},{w:"invite",zh:"邀請"},{w:"jealous",zh:"嫉妒的"},{w:"ketchup",zh:"番茄醬"},{w:"knife",zh:"刀子"},
+  {w:"knowledge",zh:"知識"},{w:"language",zh:"語言"},{w:"learn",zh:"學習"},{w:"lonely",zh:"寂寞的"},{w:"moment",zh:"片刻"},
+  {w:"minute",zh:"分鐘"},{w:"museum",zh:"博物館"},{w:"monster",zh:"怪物"},{w:"mountain",zh:"山"},{w:"noise",zh:"噪音"},
+  {w:"newspaper",zh:"報紙"},{w:"neighbor",zh:"鄰居"},{w:"outside",zh:"戶外"},{w:"office",zh:"辦公室"},{w:"ocean",zh:"海洋"},
+  {w:"plate",zh:"盤子"},{w:"popcorn",zh:"爆米花"},{w:"pocket",zh:"口袋"},{w:"quickly",zh:"迅速的"},{w:"question",zh:"問題"},
+  {w:"restaurant",zh:"餐廳"},{w:"restroom",zh:"洗手間"},{w:"river",zh:"河流"},{w:"rainbow",zh:"彩虹"},{w:"scientist",zh:"科學家"},
+  {w:"secret",zh:"秘密"},{w:"seed",zh:"種子"},{w:"shape",zh:"形狀"},{w:"sour",zh:"酸的"},{w:"street",zh:"街"},
+  {w:"success",zh:"成功"},{w:"surprise",zh:"驚奇"},{w:"swimsuit",zh:"泳衣"},{w:"thirsty",zh:"口渴"},{w:"throat",zh:"喉嚨"},
+  {w:"traffic",zh:"交通"},{w:"triangle",zh:"三角形"},{w:"tummy",zh:"肚子"},{w:"umbrella",zh:"雨傘"},{w:"university",zh:"大學"},
+  {w:"upstairs",zh:"樓上"},{w:"vacation",zh:"假期"},{w:"victory",zh:"勝利"},{w:"vocabulary",zh:"字彙"},{w:"waterfall",zh:"瀑布"},
+  {w:"wedding",zh:"結婚"},{w:"yesterday",zh:"昨天"},{w:"youth",zh:"年輕"},{w:"January",zh:"一月"},{w:"February",zh:"二月"},
+  {w:"March",zh:"三月"},{w:"April",zh:"四月"},{w:"May",zh:"五月"},{w:"June",zh:"六月"},{w:"July",zh:"七月"},
+  {w:"August",zh:"八月"},{w:"September",zh:"九月"},{w:"October",zh:"十月"},{w:"November",zh:"十一月"},{w:"December",zh:"十二月"}
+];
+
+const VOCAB_MAP = { "中級": VOCAB_MID, "高級": VOCAB_HIGH, "優級": VOCAB_SUP };
+
+// ==================== 2. 環境偵測與應用程式狀態 ====================
+const ENV = (function detectEnvironment() {
+  const ua = navigator.userAgent || '';
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOS;
+  const isIOSChrome = isIOS && /CriOS/i.test(ua);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Edg|FxiOS|OPR/i.test(ua);
+  const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+  const isInIframe = (function() { try { return window.self !== window.top; } catch (_e) { return true; } })();
+  const hasGasBridge = typeof google !== 'undefined' && google.script && google.script.run;
+  const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  return {
+    isIOS,
+    isIOSChrome,
+    isSafari,
+    isInAppBrowser,
+    isInIframe,
+    hasGasBridge,
+    hasSpeechRecognition: Boolean(SpeechRecognitionCtor),
+    SpeechRecognitionCtor
+  };
+})();
+
+let currentUser = null;
+let sessionToken = '';
+let isDemoMode = false;
+let selectedLevel = null;
+
+// 離線體驗模式暫存紀錄
+let demoRecords = { practice: [], mock: [] };
+
+// 麥克風與語音狀態
+let micVerifiedThisSession = (function() {
+  try { return sessionStorage.getItem('caota_mic_verified') === '1'; } catch (_e) { return false; }
+})();
+let micPermState = 'unknown'; // 'unknown' | 'prompt' | 'granted' | 'denied'
+let activeRecognition = null;
+let recognitionTimeoutId = null;
+let preferredEnVoice = null;
+let ttsUnlocked = false;
+
+// 手寫板與 OCR Worker 狀態
+let currentCanvas = null;
+let currentCanvasCtx = null;
+let isDrawing = false;
+let hasDrawnStroke = false;
+let ocrWorkerPromise = null;
+
+// 目前練習與模擬考狀態
+let currentPracticeState = null;
+let mockQuestions = [];
+let mockIdx = 0;
+let mockCorrect = 0;
+let mockWrongList = [];
+let mockLocked = false;
+
+// ==================== 3. 後端 API 通訊層（CORS-safe Fetch + GAS Bridge 相容） ====================
+function getApiMode() {
+  if (isDemoMode) return 'demo';
+  if (APP_CONFIG.GAS_API_URL) return 'http';
+  if (ENV.hasGasBridge) return 'gas';
+  return 'unconfigured';
+}
+
+async function callBackend(action, payload = {}) {
+  const mode = getApiMode();
+
+  if (mode === 'demo') {
+    return handleDemoBackend(action, payload);
+  }
+
+  if (mode === 'http') {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), APP_CONFIG.REQUEST_TIMEOUT_MS);
+    try {
+      // 關鍵：使用 text/plain;charset=utf-8 屬於 CORS simple request，不觸發 OPTIONS preflight
+      const res = await fetch(APP_CONFIG.GAS_API_URL, {
+        method: 'POST',
+        mode: 'cors',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action,
+          payload,
+          token: sessionToken
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      if (data && data.code === 'AUTH_EXPIRED') {
+        alert(data.message || '登入已逾時，請重新登入。');
+        logout();
+      }
+      return data;
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        return { success: false, message: '連線逾時，請確認網路狀態後再試一次。' };
+      }
+      return { success: false, message: '無法連線至雲端試算表後端，請稍後再試。（' + err.message + '）' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (mode === 'gas') {
+    return new Promise((resolve) => {
+      const runner = google.script.run
+        .withSuccessHandler(resolve)
+        .withFailureHandler((err) => resolve({ success: false, message: err && err.message ? err.message : 'GAS 呼叫失敗' }));
+      switch (action) {
+        case 'login':
+          runner.loginStudent(payload.studentId, payload.password);
+          break;
+        case 'savePractice':
+          runner.savePracticeRecord(payload);
+          break;
+        case 'saveMock':
+          runner.saveMockRecord(payload);
+          break;
+        case 'getRecords':
+          runner.getStudentRecords(currentUser.studentId);
+          break;
+        case 'clearRecords':
+          runner.clearStudentRecords(currentUser.studentId);
+          break;
+        default:
+          resolve({ success: false, message: '未知操作：' + action });
+      }
+    });
+  }
+
+  return { success: false, message: '尚未設定 GAS API 網址，請先完成系統設定或使用體驗模式。' };
+}
+
+function handleDemoBackend(action, payload) {
+  const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+  if (action === 'savePractice') {
+    demoRecords.practice.unshift({
+      time: nowStr,
+      level: payload.level,
+      type: payload.practiceType,
+      target: payload.target,
+      result: payload.result,
+      passed: payload.passed ? 'Y' : 'N'
+    });
+    return Promise.resolve({ success: true });
+  }
+  if (action === 'saveMock') {
+    const acc = Math.round((payload.correctCount / payload.totalCount) * 100);
+    const passed = acc >= 90;
+    demoRecords.mock.unshift({
+      time: nowStr,
+      level: payload.level,
+      correct: payload.correctCount,
+      total: payload.totalCount,
+      accuracy: acc + '%',
+      passed: passed ? 'Y' : 'N'
+    });
+    return Promise.resolve({ success: true, accuracy: acc, passed });
+  }
+  if (action === 'getRecords') {
+    return Promise.resolve({
+      success: true,
+      totalPracticeCount: demoRecords.practice.length,
+      totalMockCount: demoRecords.mock.length,
+      practice: demoRecords.practice.slice(0, 50),
+      mock: demoRecords.mock.slice(0, 50)
+    });
+  }
+  if (action === 'clearRecords') {
+    const count = demoRecords.practice.length + demoRecords.mock.length;
+    demoRecords = { practice: [], mock: [] };
+    return Promise.resolve({ success: true, deletedCount: count });
+  }
+  return Promise.resolve({ success: true });
+}
+
+// ==================== 4. 初始化、載具偵測與智慧麥克風狀態管理 ====================
+window.addEventListener('DOMContentLoaded', () => {
+  initDeviceAndModeHints();
+  initSpeechVoices();
+  observeMicPermissionSilently();
+  restoreSessionIfPresent();
+});
+
+function initDeviceAndModeHints() {
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  const w = window.innerWidth;
+  let deviceLabel = '💻 桌機模式';
+  if (ENV.isIOS && w < 768) deviceLabel = '📱 iPhone 模式（Safari / iOS 最佳化）';
+  else if (ENV.isIOS) deviceLabel = '📲 iPad 模式（觸控手寫最佳化）';
+  else if (isTouch && w < 768) deviceLabel = '📱 手機觸控模式';
+  else if (isTouch) deviceLabel = '📲 平板觸控模式';
+  document.getElementById('device-hint').textContent = deviceLabel;
+
+  updateConnectionBadge();
+
+  // 偵測 LINE / FB / IG 內建瀏覽器（內建瀏覽器多半封鎖語音辨識）
+  if (ENV.isInAppBrowser) {
+    const envBanner = document.getElementById('env-banner');
+    document.getElementById('env-banner-text').textContent =
+      '⚠️ 偵測到您正在使用 LINE / Facebook 等內建瀏覽器，語音功能可能會被封鎖。請點右上角選單選擇「以 Safari / 外部瀏覽器開啟」！';
+    envBanner.classList.remove('hidden');
+  } else if (ENV.isInIframe && !APP_CONFIG.GAS_API_URL) {
+    const envBanner = document.getElementById('env-banner');
+    document.getElementById('env-banner-text').textContent =
+      '💡 目前頁面執行於 iframe 沙盒環境中，若 iPhone 或瀏覽器無法開啟麥克風，建議改用獨立靜態網址開啟。';
+    envBanner.classList.remove('hidden');
+  }
+}
+
+function updateConnectionBadge() {
+  const mode = getApiMode();
+  const badge = document.getElementById('connection-badge');
+  const setupNotice = document.getElementById('api-setup-notice');
+  const demoWrap = document.getElementById('demo-login-wrap');
+
+  if (mode === 'demo') {
+    badge.textContent = '🧪 離線體驗模式';
+    setupNotice.classList.add('hidden');
+    demoWrap.classList.add('hidden');
+  } else if (mode === 'http') {
+    badge.textContent = '☁️ 獨立前端 + GAS API';
+    setupNotice.classList.add('hidden');
+    demoWrap.classList.add('hidden');
+  } else if (mode === 'gas') {
+    badge.textContent = '☁️ GAS 內建模式';
+    setupNotice.classList.add('hidden');
+    demoWrap.classList.add('hidden');
+  } else {
+    badge.textContent = '⚙️ 待設定 API';
+    setupNotice.classList.remove('hidden');
+    demoWrap.classList.remove('hidden');
+  }
+}
+
+function dismissBanner(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add('hidden');
+}
+
+/**
+ * 靜默監測麥克風權限（不主動彈出惱人提示，也不在 iOS 上誤觸 getUserMedia）
+ */
+async function observeMicPermissionSilently() {
+  if (!navigator.permissions || !navigator.permissions.query) return;
+  try {
+    const status = await navigator.permissions.query({ name: 'microphone' });
+    micPermState = status.state;
+    if (status.state === 'granted') {
+      markMicVerified();
+    }
+    status.onchange = () => {
+      micPermState = status.state;
+      if (status.state === 'granted') {
+        markMicVerified();
+      } else if (status.state === 'denied') {
+        showMicBannerForSpeaking();
+      }
+    };
+  } catch (_e) {
+    // Safari 等瀏覽器不支援查詢 microphone permission，完全正常，交由使用者實際點擊錄音時授權
+  }
+}
+
+function markMicVerified() {
+  micVerifiedThisSession = true;
+  try { sessionStorage.setItem('caota_mic_verified', '1'); } catch (_e) {}
+  document.getElementById('mic-banner').classList.add('hidden');
+}
+
+/**
+ * 僅在進入「發音跟讀」練習時才依瀏覽器狀況決定是否顯示精準提示
+ */
+function showMicBannerForSpeaking() {
+  const banner = document.getElementById('mic-banner');
+  const textEl = document.getElementById('mic-banner-text');
+  const actionBtn = document.getElementById('mic-banner-action');
+
+  if (!ENV.hasSpeechRecognition) {
+    textEl.textContent = ENV.isIOS
+      ? '⚠️ 此瀏覽器不支援語音辨識。請使用 iPhone 內建的「Safari」開啟本網址，並確認「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟。'
+      : '⚠️ 此瀏覽器不支援語音辨識，建議改用 Chrome、Edge 或 Safari 瀏覽器。';
+    actionBtn.classList.add('hidden');
+    banner.classList.remove('hidden');
+    return;
+  }
+
+  if (micVerifiedThisSession || micPermState === 'granted') {
+    banner.classList.add('hidden');
+    return;
+  }
+
+  if (micPermState === 'denied') {
+    textEl.textContent = ENV.isIOS
+      ? '🚫 麥克風權限被拒絕：請點網址列旁的「大小 / 網站設定」→ 麥克風改為「允許」，並重新整理頁面。'
+      : '🚫 麥克風權限被封鎖：請點網址列左側的圖示，將「麥克風」設為「允許」後重新整理。';
+    actionBtn.classList.add('hidden');
+    banner.classList.remove('hidden');
+    return;
+  }
+
+  if (ENV.isIOS) {
+    // iOS Safari 嚴禁先用 getUserMedia 搶佔音訊會話，直接引導按錄音鍵觸發原生授權即可
+    textEl.textContent = '🎤 iPhone / iPad 提示：請直接按下方「按一下唸出聲音」，系統跳出麥克風與語音辨識詢問時請按「允許」。';
+    actionBtn.classList.add('hidden');
+    banner.classList.remove('hidden');
+  } else {
+    textEl.textContent = '🎤 首次使用發音跟讀時，瀏覽器會詢問麥克風權限，請按「允許」。';
+    actionBtn.classList.remove('hidden');
+    banner.classList.remove('hidden');
+  }
+}
+
+function requestMicPermissionDesktop() {
+  if (ENV.isIOS) return; // iOS 不透過 getUserMedia 預開，避免 AVAudioSession 衝突
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    alert('此瀏覽器不支援麥克風預檢，請直接按下方「按一下唸出聲音」測試。');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true })
+    .then((stream) => {
+      stream.getTracks().forEach((t) => t.stop());
+      markMicVerified();
+      alert('✅ 麥克風權限已就緒，可以開始發音跟讀！');
+    })
+    .catch((err) => {
+      console.warn('getUserMedia failed:', err);
+      micPermState = 'denied';
+      showMicBannerForSpeaking();
+    });
+}
+
+function showView(id) {
+  stopActiveRecognition(true);
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_e) {}
+  }
+  ['view-login', 'view-home', 'view-practice', 'view-mock', 'view-records'].forEach((v) => {
+    document.getElementById(v).classList.toggle('hidden', v !== id);
+  });
+  // 非發音頁不打擾學生
+  if (id !== 'view-practice') {
+    document.getElementById('mic-banner').classList.add('hidden');
+  }
+}
+
+// ==================== 5. 語音合成 (TTS) 與 iOS Safari 友善語音辨識 ====================
+function initSpeechVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const pickVoice = () => {
+    const voices = window.speechSynthesis.getVoices() || [];
+    preferredEnVoice =
+      voices.find((v) => v.lang === 'en-US' && /Samantha|Google US English|Alex|Aaron|Nicky/i.test(v.name)) ||
+      voices.find((v) => v.lang === 'en-US') ||
+      voices.find((v) => /^en[-_]/i.test(v.lang)) ||
+      null;
+  };
+  pickVoice();
+  if ('onvoiceschanged' in window.speechSynthesis) {
+    window.speechSynthesis.onvoiceschanged = pickVoice;
+  }
+}
+
+/**
+ * iOS Safari 需要在使用者點擊互動中解鎖 speechSynthesis
+ */
+function unlockTtsOnGesture() {
+  if (ttsUnlocked || !('speechSynthesis' in window)) return;
+  try {
+    const silent = new SpeechSynthesisUtterance('');
+    silent.volume = 0;
+    window.speechSynthesis.speak(silent);
+    ttsUnlocked = true;
+  } catch (_e) {}
+}
+
+/**
+ * 語音合成朗讀
+ * 核心規則：朗讀單一字母時，統一轉為小寫朗讀，避免系統唸出 "capital" 前綴
+ */
+function speakText(text, rate = 0.85) {
+  if (!('speechSynthesis' in window)) return;
+  stopActiveRecognition(true);
+  try {
+    window.speechSynthesis.cancel();
+    let readText = String(text || '').trim();
+    if (readText.length === 1 && /^[a-zA-Z]$/.test(readText)) {
+      readText = readText.toLowerCase();
+    }
+    const utter = new SpeechSynthesisUtterance(readText);
+    utter.lang = 'en-US';
+    utter.rate = rate;
+    if (preferredEnVoice) utter.voice = preferredEnVoice;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    console.warn('TTS error:', e);
+  }
+}
+
+/**
+ * Levenshtein 距離計算單字相似度 (%)
+ */
+function calcSimilarity(a, b) {
+  a = String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  b = String(b || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!a && !b) return 100;
+  if (!a || !b) return 0;
+  const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return Math.round((1 - dp[a.length][b.length] / Math.max(a.length, b.length)) * 100);
+}
+
+function evaluateSpeechTranscripts(transcripts, target, isLetter) {
+  const cleanedList = transcripts.map((t) => String(t || '').trim()).filter(Boolean);
+  const bestText = cleanedList[0] || '';
+  if (!bestText) {
+    return { spoken: '', score: 0, passed: false };
+  }
+
+  if (isLetter) {
+    const upper = String(target).toUpperCase();
+    const lower = upper.toLowerCase();
+    const homophones = LETTER_HOMOPHONES[upper] || [lower];
+    const normalized = cleanedList.map((t) => t.toLowerCase().replace(/[^a-z ]/g, '').trim());
+    const passed = normalized.some((t) =>
+      t === lower ||
+      homophones.includes(t) ||
+      t.startsWith(lower) ||
+      t.split(/\s+/).some((w) => w === lower || homophones.includes(w))
+    );
+    return { spoken: bestText, score: passed ? 100 : 0, passed };
+  }
+
+  const score = Math.max(...cleanedList.map((t) => calcSimilarity(t, target)));
+  return { spoken: bestText, score, passed: score >= 90 };
+}
+
+function stopActiveRecognition(abortMode = false) {
+  if (recognitionTimeoutId) {
+    clearTimeout(recognitionTimeoutId);
+    recognitionTimeoutId = null;
+  }
+  if (activeRecognition) {
+    const ref = activeRecognition;
+    activeRecognition = null;
+    try {
+      if (abortMode) ref.abort();
+      else ref.stop();
+    } catch (_e) {}
+  }
+}
+
+/**
+ * iPhone Safari & 跨瀏覽器最佳化語音辨識：
+ * 1. 必須在按鈕 click 事件中「同步」呼叫 recog.start()，不可先 await getUserMedia()
+ * 2. 開始前先 cancel() 正在播放的 TTS，避免 iOS 音訊會話衝突
+ * 3. 開啟 interimResults 即時顯示辨識文字，若 iOS 未回傳 final 就結束，自動取最後一次 interim 評分
+ * 4. 支援再按一次手動停止評分 + 6.5 秒安全逾時避免卡死
+ */
+function startSpeechCheck(target, isLetter, onResult) {
+  const btn = document.getElementById('mic-btn');
+  const liveBox = document.getElementById('live-transcript');
+
+  // 若正在聆聽中，使用者再按一次按鈕 -> 立即停止並結算
+  if (activeRecognition) {
+    try { activeRecognition.stop(); } catch (_e) {}
+    return;
+  }
+
+  const SR = ENV.SpeechRecognitionCtor;
+  if (!SR) {
+    showMicBannerForSpeaking();
+    onResult({
+      spoken: '(此瀏覽器不支援語音辨識，iPhone 請使用 Safari 開啟)',
+      score: 0,
+      passed: false,
+      isSystemError: true
+    });
+    return;
+  }
+
+  // 關鍵：先停止 TTS，避免 iOS AVAudioSession 搶佔或收到自己喇叭聲音
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_e) {}
+  }
+
+  const recog = new SR();
+  recog.lang = 'en-US';
+  recog.continuous = false;
+  recog.interimResults = true;
+  recog.maxAlternatives = 5;
+
+  activeRecognition = recog;
+  let settled = false;
+  let latestTranscripts = [];
+
+  const resetMicButton = () => {
+    if (btn) {
+      btn.textContent = isLetter ? '🎤 按一下唸出聲音' : '🎤 按一下唸出單字';
+      btn.classList.remove('btn-recording');
+    }
+  };
+
+  const finalize = (resultObj) => {
+    if (settled) return;
+    settled = true;
+    if (recognitionTimeoutId) {
+      clearTimeout(recognitionTimeoutId);
+      recognitionTimeoutId = null;
+    }
+    if (activeRecognition === recog) {
+      activeRecognition = null;
+    }
+    resetMicButton();
+    onResult(resultObj);
+  };
+
+  if (btn) {
+    btn.textContent = '⏹ 聆聽中...（唸完可再按一次停止）';
+    btn.classList.add('btn-recording');
+  }
+  if (liveBox) {
+    liveBox.textContent = '🎙 請靠近麥克風清楚唸出英文...';
+  }
+
+  recog.onstart = () => {
+    // 一旦成功啟動錄音，立即確認麥克風可用並隱藏提示條
+    markMicVerified();
+    // 6.5 秒安全逾時，防止 iOS Safari 靜默卡在聆聽中
+    recognitionTimeoutId = setTimeout(() => {
+      try { recog.stop(); } catch (_e) {}
+    }, 6500);
+  };
+
+  recog.onresult = (event) => {
+    const resultIdx = event.results.length - 1;
+    const resList = event.results[resultIdx];
+    const transcripts = [];
+    for (let i = 0; i < resList.length; i++) {
+      const t = (resList[i].transcript || '').trim();
+      if (t) transcripts.push(t);
+    }
+    if (transcripts.length > 0) {
+      latestTranscripts = transcripts;
+      if (liveBox) {
+        liveBox.textContent = `即時聽到：「${transcripts[0]}」`;
+      }
+    }
+    if (resList.isFinal) {
+      const evalRes = evaluateSpeechTranscripts(latestTranscripts, target, isLetter);
+      finalize(evalRes);
+    }
+  };
+
+  recog.onerror = (event) => {
+    const code = event.error || 'unknown';
+    // 若使用者按停止觸發 aborted 且已有聽到內容，仍給予評分
+    if (code === 'aborted' && latestTranscripts.length > 0) {
+      finalize(evaluateSpeechTranscripts(latestTranscripts, target, isLetter));
+      return;
+    }
+    let hint = code;
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      micPermState = 'denied';
+      showMicBannerForSpeaking();
+      hint = ENV.isIOS
+        ? '麥克風或聽寫權限未開啟：請允許 Safari 麥克風，並確認 iPhone「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟'
+        : '麥克風權限被阻擋，請點網址列左側將麥克風設為允許';
+    } else if (code === 'no-speech') {
+      hint = '沒有聽到聲音，請靠近麥克風再唸一次';
+    } else if (code === 'audio-capture') {
+      hint = '找不到可用的麥克風，請確認裝置麥克風未被其他程式佔用';
+    } else if (code === 'network') {
+      hint = '語音辨識網路連線異常，請確認網路後再試';
+    }
+    if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
+    finalize({ spoken: `(${hint})`, score: 0, passed: false, isSystemError: true });
+  };
+
+  recog.onend = () => {
+    if (!settled) {
+      if (latestTranscripts.length > 0) {
+        // iOS Safari 常見情況：已有 interim 辨識結果但未送出 final 就結束
+        finalize(evaluateSpeechTranscripts(latestTranscripts, target, isLetter));
+      } else {
+        const hint = '沒有偵測到語音，請按一下麥克風後再唸一次';
+        if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
+        finalize({ spoken: `(${hint})`, score: 0, passed: false, isSystemError: true });
+      }
+    }
+  };
+
+  try {
+    recog.start();
+  } catch (startErr) {
+    console.warn('recog.start error:', startErr);
+    finalize({
+      spoken: '(無法啟動語音辨識，請再按一次或重新整理頁面)',
+      score: 0,
+      passed: false,
+      isSystemError: true
+    });
+  }
+}
+
+// ==================== 6. 手寫板（Pointer Events）與 Tesseract.js 單例 OCR ====================
+function initCanvas(canvasId, size = 280) {
+  const c = document.getElementById(canvasId);
+  if (!c) return;
+  const maxW = Math.min(size, Math.max(220, window.innerWidth - 76));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  c.style.width = maxW + 'px';
+  c.style.height = maxW + 'px';
+  c.width = Math.round(maxW * dpr);
+  c.height = Math.round(maxW * dpr);
+
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, maxW, maxW);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(9, Math.round(maxW / 24));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  currentCanvas = c;
+  currentCanvasCtx = ctx;
+  hasDrawnStroke = false;
+  isDrawing = false;
+
+  const getPos = (e) => {
+    const rect = c.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  };
+
+  c.onpointerdown = (e) => {
+    e.preventDefault();
+    try { c.setPointerCapture(e.pointerId); } catch (_ignore) {}
+    isDrawing = true;
+    hasDrawnStroke = true;
+    const p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    // 讓單點（如小寫 i / j 的點）也能確實畫出
+    ctx.lineTo(p.x + 0.1, p.y + 0.1);
+    ctx.stroke();
+  };
+
+  c.onpointermove = (e) => {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  };
+
+  const endStroke = () => { isDrawing = false; };
+  c.onpointerup = endStroke;
+  c.onpointercancel = endStroke;
+  c.onpointerleave = endStroke;
+}
+
+function clearCanvas() {
+  if (!currentCanvas || !currentCanvasCtx) return;
+  currentCanvasCtx.save();
+  currentCanvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+  currentCanvasCtx.clearRect(0, 0, currentCanvas.width, currentCanvas.height);
+  currentCanvasCtx.restore();
+  hasDrawnStroke = false;
+}
+
+/**
+ * 複用單一 Tesseract Worker，避免每次批改重新下載/初始化模型
+ */
+async function getOcrWorker() {
+  if (typeof Tesseract === 'undefined') {
+    throw new Error('手寫辨識引擎尚未載入完成，請稍候 2 秒再試。');
+  }
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      const worker = await Tesseract.createWorker('eng');
+      await worker.setParameters({
+        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+        tessedit_pageseg_mode: '10'
+      });
+      return worker;
+    })().catch((err) => {
+      ocrWorkerPromise = null;
+      throw err;
+    });
+  }
+  return ocrWorkerPromise;
+}
+
+/**
+ * OCR 前處理：將透明手寫畫布裁切至筆跡外框並補上純白留白，大幅提升 Tesseract 單字元辨識率
+ */
+function buildPreprocessedOcrCanvas(sourceCanvas) {
+  const w = sourceCanvas.width;
+  const h = sourceCanvas.height;
+  const sCtx = sourceCanvas.getContext('2d');
+  const imgData = sCtx.getImageData(0, 0, w, h).data;
+
+  let minX = w, minY = h, maxX = 0, maxY = 0;
+  let hasInk = false;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const alpha = imgData[(y * w + x) * 4 + 3];
+      if (alpha > 20) {
+        hasInk = true;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (!hasInk) return null;
+
+  const cropW = Math.max(1, maxX - minX + 1);
+  const cropH = Math.max(1, maxY - minY + 1);
+  const pad = Math.round(Math.max(cropW, cropH) * 0.32);
+
+  const out = document.createElement('canvas');
+  out.width = cropW + pad * 2;
+  out.height = cropH + pad * 2;
+  const oCtx = out.getContext('2d');
+  oCtx.fillStyle = '#ffffff';
+  oCtx.fillRect(0, 0, out.width, out.height);
+  oCtx.drawImage(sourceCanvas, minX, minY, cropW, cropH, pad, pad, cropW, cropH);
+  return out;
+}
+
+async function recognizeCanvasLetter(expectedChar, caseSensitive = true) {
+  if (!currentCanvas || !hasDrawnStroke) {
+    return { text: '(尚未書寫)', passed: false, empty: true };
+  }
+  const processed = buildPreprocessedOcrCanvas(currentCanvas);
+  if (!processed) {
+    return { text: '(尚未書寫)', passed: false, empty: true };
+  }
+
+  const worker = await getOcrWorker();
+  const result = await worker.recognize(processed);
+  const raw = (result.data && result.data.text ? result.data.text : '').replace(/[^a-zA-Z]/g, '').trim();
+  const detected = raw.charAt(0) || '';
+  const passed = caseSensitive
+    ? (detected === expectedChar)
+    : (detected.toLowerCase() === expectedChar.toLowerCase());
+  return { text: detected || '(未辨識出文字)', passed, empty: false };
+}
+
+// ==================== 7. 登入、登出與我的紀錄管理 ====================
+function restoreSessionIfPresent() {
+  try {
+    const saved = sessionStorage.getItem('caota_session');
+    if (!saved) return;
+    const parsed = JSON.parse(saved);
+    if (parsed && parsed.user && (parsed.isDemo || parsed.token || ENV.hasGasBridge)) {
+      currentUser = parsed.user;
+      sessionToken = parsed.token || '';
+      isDemoMode = Boolean(parsed.isDemo);
+      applyLoggedInUI();
+    }
+  } catch (_e) {}
+}
+
+function saveSessionState() {
+  try {
+    sessionStorage.setItem('caota_session', JSON.stringify({
+      user: currentUser,
+      token: sessionToken,
+      isDemo: isDemoMode
+    }));
+  } catch (_e) {}
+}
+
+function applyLoggedInUI() {
+  document.getElementById('user-label').textContent =
+    `${currentUser.className} ${currentUser.seat}號 ${currentUser.name}`;
+  document.getElementById('header-user').classList.remove('hidden');
+  updateConnectionBadge();
+  showView('view-home');
+}
+
+async function handleLogin(e) {
+  if (e) e.preventDefault();
+  unlockTtsOnGesture();
+
+  const id = document.getElementById('login-id').value.trim();
+  const pwd = document.getElementById('login-pwd').value.trim();
+  const msg = document.getElementById('login-msg');
+  const submitBtn = document.getElementById('btn-login-submit');
+
+  if (!id || !pwd) {
+    msg.textContent = '請輸入學號與密碼！';
+    msg.classList.remove('hidden');
+    return;
+  }
+
+  msg.classList.add('hidden');
+  submitBtn.disabled = true;
+  submitBtn.textContent = '登入驗證中...';
+
+  try {
+    const res = await callBackend('login', { studentId: id, password: pwd });
+    if (res && res.success && res.user) {
+      isDemoMode = false;
+      currentUser = res.user;
+      sessionToken = res.token || '';
+      saveSessionState();
+      applyLoggedInUI();
+    } else {
+      msg.textContent = (res && res.message) ? res.message : '登入失敗，請稍後再試。';
+      msg.classList.remove('hidden');
+    }
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = '登入系統';
+  }
+}
+
+function enterDemoMode() {
+  unlockTtsOnGesture();
+  isDemoMode = true;
+  sessionToken = 'demo';
+  currentUser = {
+    className: '四年一班',
+    seat: '01',
+    name: '體驗學生',
+    studentId: 'DEMO001'
+  };
+  saveSessionState();
+  applyLoggedInUI();
+}
+
+function logout() {
+  stopActiveRecognition(true);
+  currentUser = null;
+  sessionToken = '';
+  isDemoMode = false;
+  selectedLevel = null;
+  try { sessionStorage.removeItem('caota_session'); } catch (_e) {}
+  document.getElementById('header-user').classList.add('hidden');
+  document.getElementById('login-pwd').value = '';
+  document.getElementById('level-actions').classList.add('hidden');
+  document.querySelectorAll('.level-card').forEach((c) => c.classList.remove('active'));
+  updateConnectionBadge();
+  showView('view-login');
+}
+
+function goHome() {
+  showView('view-home');
+}
+
+function escapeHtml(str) {
+  return String(str === undefined || str === null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function openRecords() {
+  showView('view-records');
+  const statusEl = document.getElementById('records-status');
+  statusEl.textContent = '正在讀取您的雲端學習紀錄...';
+  statusEl.className = 'feedback-box fb-info';
+  statusEl.classList.remove('hidden');
+
+  const res = await callBackend('getRecords');
+  if (!res || !res.success) {
+    statusEl.textContent = '讀取失敗：' + ((res && res.message) || '請稍後再試');
+    statusEl.className = 'feedback-box fb-err';
+    return;
+  }
+
+  statusEl.classList.add('hidden');
+
+  const mockList = res.mock || [];
+  const practiceList = res.practice || [];
+  const mockPassCount = mockList.filter((r) => r.passed === 'Y').length;
+
+  document.getElementById('stat-mock-total').textContent = res.totalMockCount ?? mockList.length;
+  document.getElementById('stat-mock-pass').textContent = mockPassCount;
+  document.getElementById('stat-practice-total').textContent = res.totalPracticeCount ?? practiceList.length;
+
+  const mBody = document.querySelector('#tbl-mock tbody');
+  mBody.innerHTML = mockList.length
+    ? mockList.map((r) => `
+      <tr>
+        <td>${escapeHtml(r.time)}</td>
+        <td><strong>${escapeHtml(r.level)}</strong></td>
+        <td>${escapeHtml(r.correct)} / ${escapeHtml(r.total)}</td>
+        <td>${escapeHtml(r.accuracy)}</td>
+        <td><span class="badge ${r.passed === 'Y' ? 'badge-pass' : 'badge-fail'}">${r.passed === 'Y' ? '通過' : '未通過'}</span></td>
+      </tr>`).join('')
+    : '<tr><td colspan="5" style="text-align:center; color:var(--text-secondary); padding:18px;">尚無模擬試題紀錄</td></tr>';
+
+  const pBody = document.querySelector('#tbl-practice tbody');
+  pBody.innerHTML = practiceList.length
+    ? practiceList.map((r) => `
+      <tr>
+        <td>${escapeHtml(r.time)}</td>
+        <td><strong>${escapeHtml(r.level)}</strong></td>
+        <td>${escapeHtml(r.type)}</td>
+        <td>${escapeHtml(r.target)}</td>
+        <td>${escapeHtml(r.result)}</td>
+        <td><span class="badge ${r.passed === 'Y' ? 'badge-pass' : 'badge-fail'}">${r.passed === 'Y' ? '通過' : '未通過'}</span></td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:center; color:var(--text-secondary); padding:18px;">尚無練習紀錄</td></tr>';
+}
+
+function showClearModal() {
+  document.getElementById('clear-modal').classList.remove('hidden');
+}
+
+function hideClearModal() {
+  document.getElementById('clear-modal').classList.add('hidden');
+}
+
+async function executeClearRecords() {
+  const btn = document.getElementById('btn-confirm-clear');
+  btn.disabled = true;
+  btn.textContent = '正在刪除...';
+  try {
+    const res = await callBackend('clearRecords');
+    hideClearModal();
+    if (res && res.success) {
+      alert(`已成功從試算表清除 ${res.deletedCount} 筆歷史紀錄！`);
+      openRecords();
+    } else {
+      alert('清除失敗：' + ((res && res.message) || '請稍後再試'));
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '確定永久刪除';
+  }
+}
+
+// ==================== 8. 選單與各級練習模式 ====================
+function selectLevel(level) {
+  unlockTtsOnGesture();
+  selectedLevel = level;
+  document.getElementById('selected-level-name').textContent = level;
+
+  document.querySelectorAll('.level-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.level === level);
+  });
+
+  const wrap = document.getElementById('action-buttons');
+  document.getElementById('level-actions').classList.remove('hidden');
+
+  if (level === '初級') {
+    wrap.innerHTML = `
+      <button class="btn btn-primary btn-lg" type="button" onclick="startBeginnerPractice('write')">✍️ 字母大小寫書寫（手寫辨識）</button>
+      <button class="btn btn-success btn-lg" type="button" onclick="startBeginnerPractice('speak')">🎤 字母發音跟讀（語音辨識）</button>
+      <button class="btn btn-warning btn-lg" type="button" onclick="startBeginnerPractice('listen')">👂 字母聽寫辨認</button>
+      <button class="btn btn-danger btn-lg" type="button" onclick="startBeginnerMock()">📝 初級模擬試題（字母辨認 20 題）</button>
+    `;
+  } else {
+    wrap.innerHTML = `
+      <button class="btn btn-primary btn-lg" type="button" onclick="startVocabPractice('listen')">👂 單字聽寫辨認</button>
+      <button class="btn btn-success btn-lg" type="button" onclick="startVocabPractice('speak')">🎤 單字發音跟讀（90% 通過）</button>
+      <button class="btn btn-danger btn-lg" style="grid-column: 1 / -1;" type="button" onclick="startVocabMock()">📝 ${escapeHtml(level)}模擬試題（隨機 20 題）</button>
+    `;
+  }
+}
+
+function setFeedback(elId, type, text) {
+  const el = document.getElementById(elId);
+  el.className = 'feedback-box ' + (type === 'ok' ? 'fb-ok' : type === 'err' ? 'fb-err' : 'fb-info');
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+function savePracticeAsync(level, practiceType, target, result, passed) {
+  if (!currentUser) return;
+  callBackend('savePractice', {
+    studentId: currentUser.studentId,
+    className: currentUser.className,
+    name: currentUser.name,
+    level,
+    practiceType,
+    target,
+    result,
+    passed
+  }).catch((e) => console.warn('savePractice error:', e));
+}
+
+function buildIosSpeechHelpDetails() {
+  return `
+    <details class="helper-list">
+      <summary>📱 iPhone / iPad 無法收音？點此看 30 秒設定教學</summary>
+      <ul>
+        <li>請優先使用 <strong>Safari</strong> 瀏覽器開啟本網站（勿留在 LINE 內建視窗）。</li>
+        <li>前往 iPhone「<strong>設定 → 一般 → 鍵盤</strong>」，確認「<strong>啟用聽寫</strong>」已開啟。</li>
+        <li>點 Safari 網址列左側設定圖示，確認「<strong>麥克風</strong>」已設為「允許」。</li>
+        <li>按下錄音鍵後，清楚唸出字母或單字；若未自動結束，再按一次紅色按鈕即可立即評分。</li>
+      </ul>
+    </details>`;
+}
+
+// --- 初級練習：書寫 / 發音 / 聽寫 ---
+function startBeginnerPractice(mode) {
+  showView('view-practice');
+  const body = document.getElementById('practice-body');
+  document.getElementById('practice-feedback').classList.add('hidden');
+
+  const letter = ALPHABET[Math.floor(Math.random() * 26)];
+  const isUpper = Math.random() > 0.5;
+  const target = isUpper ? letter : letter.toLowerCase();
+
+  currentPracticeState = { level: '初級', mode, letter, target, answered: false };
+
+  if (mode === 'write') {
+    document.getElementById('practice-title').textContent = '初級練習：字母大小寫書寫';
+    body.innerHTML = `
+      <div class="sub-display">請在下方四線格手寫板寫出：<strong>${isUpper ? '大寫' : '小寫'} ${target}</strong></div>
+      <div class="big-display">${target}</div>
+      <div style="text-align:center;">
+        <button class="btn btn-sm btn-outline" type="button" onclick="speakText('${letter.toLowerCase()}')">🔊 聽讀音</button>
+      </div>
+      <div class="canvas-wrap">
+        <div class="canvas-stage">
+          <div class="penmanship-guides" aria-hidden="true"></div>
+          <canvas id="p-canvas" class="draw-pad"></canvas>
+        </div>
+        <div class="canvas-tip">提示：請用手指、觸控筆或滑鼠寫在方框中央，筆畫工整辨識率更高！</div>
+      </div>
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-outline" type="button" onclick="clearCanvas()">清除重寫</button>
+        <button id="btn-check-write" class="btn btn-primary" type="button" onclick="checkPracticeWrite()">🔍 辨識批改</button>
+        <button class="btn btn-success" type="button" onclick="startBeginnerPractice('write')">下一題 →</button>
+      </div>`;
+    initCanvas('p-canvas', 280);
+  } else if (mode === 'speak') {
+    document.getElementById('practice-title').textContent = '初級練習：字母發音跟讀';
+    body.innerHTML = `
+      <div class="sub-display">請按下麥克風並唸出這個字母（偵測到字母名稱或對應發音即通過）</div>
+      <div class="big-display">${letter} ${letter.toLowerCase()}</div>
+      <div style="text-align:center; display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-outline" type="button" onclick="speakText('${letter.toLowerCase()}')">🔊 聽示範發音</button>
+        <button id="mic-btn" class="btn btn-primary btn-lg" type="button" onclick="doLetterSpeak()">🎤 按一下唸出聲音</button>
+        <button class="btn btn-success" type="button" onclick="startBeginnerPractice('speak')">下一題 →</button>
+      </div>
+      <div id="live-transcript" class="live-transcript">按下麥克風按鈕即可開始錄音辨識</div>
+      ${buildIosSpeechHelpDetails()}`;
+    showMicBannerForSpeaking();
+  } else {
+    document.getElementById('practice-title').textContent = '初級練習：字母聽寫辨認';
+    const opts = [letter];
+    while (opts.length < 4) {
+      const r = ALPHABET[Math.floor(Math.random() * 26)];
+      if (!opts.includes(r)) opts.push(r);
+    }
+    opts.sort(() => Math.random() - 0.5);
+    body.innerHTML = `
+      <div style="text-align:center; margin:14px 0 18px;">
+        <button class="btn btn-primary btn-lg" type="button" onclick="speakText('${letter.toLowerCase()}')">🔊 播放字母讀音</button>
+      </div>
+      <div class="grid-2" id="practice-opts">
+        ${opts.map((o) => `
+          <button class="opt-btn" type="button" data-val="${o}" onclick="checkPracticeListen(this)">${o} / ${o.toLowerCase()}</button>
+        `).join('')}
+      </div>
+      <div style="text-align:center; margin-top:16px;">
+        <button class="btn btn-success" type="button" onclick="startBeginnerPractice('listen')">下一題 →</button>
+      </div>`;
+    setTimeout(() => speakText(letter.toLowerCase()), 260);
+  }
+}
+
+async function checkPracticeWrite() {
+  if (!currentPracticeState) return;
+  const target = currentPracticeState.target;
+  const btn = document.getElementById('btn-check-write');
+  btn.disabled = true;
+  btn.textContent = '辨識中...';
+  setFeedback('practice-feedback', 'info', '🔍 正在自動辨識手寫筆跡（首次載入約需 2~3 秒）...');
+
+  try {
+    const res = await recognizeCanvasLetter(target, true);
+    if (res.empty) {
+      setFeedback('practice-feedback', 'err', '✏️ 您還沒有在手寫板上寫字喔！請先寫出字母再按批改。');
+      return;
+    }
+    if (res.passed) {
+      setFeedback('practice-feedback', 'ok', `✅ 太棒了！辨識結果為「${res.text}」，通過！`);
+    } else {
+      setFeedback('practice-feedback', 'err', `❌ 辨識結果為「${res.text}」，與目標「${target}」不符，請清除重寫再試一次！`);
+    }
+    savePracticeAsync('初級', '字母書寫', target, res.text, res.passed);
+  } catch (err) {
+    setFeedback('practice-feedback', 'err', '⚠️ ' + (err.message || '手寫辨識發生錯誤，請稍後再試。'));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 辨識批改';
+  }
+}
+
+function doLetterSpeak() {
+  if (!currentPracticeState) return;
+  const letter = currentPracticeState.letter;
+  startSpeechCheck(letter, true, (res) => {
+    if (res.passed) {
+      setFeedback('practice-feedback', 'ok', `✅ 通過！系統聽到您唸：「${res.spoken}」`);
+    } else {
+      setFeedback('practice-feedback', 'err', `❌ 再試一次！系統聽到：「${res.spoken}」`);
+    }
+    if (!res.isSystemError) {
+      savePracticeAsync('初級', '字母發音', letter, res.spoken, res.passed);
+    }
+  });
+}
+
+function checkPracticeListen(btnEl) {
+  if (!currentPracticeState) return;
+  const pick = btnEl.dataset.val;
+  const target = currentPracticeState.mode === 'listen' && currentPracticeState.level === '初級'
+    ? currentPracticeState.letter
+    : currentPracticeState.target;
+  const typeLabel = currentPracticeState.level === '初級' ? '字母聽寫' : '單字聽寫';
+  const passed = target === pick;
+
+  document.querySelectorAll('#practice-opts .opt-btn').forEach((b) => {
+    b.classList.remove('opt-correct', 'opt-wrong');
+    if (b.dataset.val === target) b.classList.add('opt-correct');
+  });
+  if (!passed) btnEl.classList.add('opt-wrong');
+
+  setFeedback(
+    'practice-feedback',
+    passed ? 'ok' : 'err',
+    passed ? `✅ 答對了！答案是 ${target}` : `❌ 答錯囉！正確答案是 ${target}（你選了 ${pick}）`
+  );
+  savePracticeAsync(currentPracticeState.level, typeLabel, target, pick, passed);
+}
+
+// --- 中 / 高 / 優級練習：單字聽寫 / 發音跟讀 ---
+function startVocabPractice(mode) {
+  showView('view-practice');
+  const pool = VOCAB_MAP[selectedLevel];
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  const body = document.getElementById('practice-body');
+  document.getElementById('practice-feedback').classList.add('hidden');
+
+  currentPracticeState = { level: selectedLevel, mode, target: item.w, zh: item.zh };
+
+  if (mode === 'speak') {
+    document.getElementById('practice-title').textContent = `${selectedLevel}練習：單字發音跟讀`;
+    body.innerHTML = `
+      <div class="big-display">${escapeHtml(item.w)}</div>
+      <div class="sub-display">${escapeHtml(item.zh)}</div>
+      <div style="text-align:center; display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-outline" type="button" onclick="speakText(currentPracticeState.target)">🔊 聽示範發音</button>
+        <button id="mic-btn" class="btn btn-primary btn-lg" type="button" onclick="doVocabSpeak()">🎤 按一下唸出單字</button>
+        <button class="btn btn-success" type="button" onclick="startVocabPractice('speak')">下一題 →</button>
+      </div>
+      <div id="live-transcript" class="live-transcript">發音相似度達 90% 即通過，按麥克風開始唸出單字</div>
+      ${buildIosSpeechHelpDetails()}`;
+    showMicBannerForSpeaking();
+  } else {
+    document.getElementById('practice-title').textContent = `${selectedLevel}練習：單字聽寫辨認`;
+    const opts = [item];
+    while (opts.length < 4) {
+      const r = pool[Math.floor(Math.random() * pool.length)];
+      if (!opts.some((o) => o.w === r.w)) opts.push(r);
+    }
+    opts.sort(() => Math.random() - 0.5);
+    body.innerHTML = `
+      <div style="text-align:center; margin:14px 0 18px;">
+        <button class="btn btn-primary btn-lg" type="button" onclick="speakText(currentPracticeState.target)">🔊 播放單字讀音</button>
+      </div>
+      <div class="grid-2" id="practice-opts">
+        ${opts.map((o) => `
+          <button class="opt-btn" type="button" data-val="${escapeHtml(o.w)}" onclick="checkPracticeListen(this)">
+            ${escapeHtml(o.w)}
+            <span class="opt-zh">${escapeHtml(o.zh)}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div style="text-align:center; margin-top:16px;">
+        <button class="btn btn-success" type="button" onclick="startVocabPractice('listen')">下一題 →</button>
+      </div>`;
+    setTimeout(() => speakText(item.w), 260);
+  }
+}
+
+function doVocabSpeak() {
+  if (!currentPracticeState) return;
+  const word = currentPracticeState.target;
+  startSpeechCheck(word, false, (res) => {
+    if (res.passed) {
+      setFeedback('practice-feedback', 'ok', `✅ 通過！相似度 ${res.score}%（系統聽到：「${res.spoken}」）`);
+    } else {
+      setFeedback('practice-feedback', 'err', `❌ 未達 90%，相似度 ${res.score}%（系統聽到：「${res.spoken}」），請再唸一次！`);
+    }
+    if (!res.isSystemError) {
+      savePracticeAsync(selectedLevel, '單字發音', word, `${res.spoken} (${res.score}%)`, res.passed);
+    }
+  });
+}
+
+// ==================== 9. 模擬試題模式（所有級別皆 20 題，90% / 18 題通過） ====================
+function confirmExitMock() {
+  if (confirm('模擬試題尚未結束，確定要中止返回主選單嗎？')) {
+    goHome();
+  }
+}
+
+function updateMockProgressUI(prefixText) {
+  const total = mockQuestions.length;
+  const pct = Math.round((mockIdx / total) * 100);
+  document.getElementById('mock-progress').textContent =
+    `${prefixText}第 ${Math.min(mockIdx + 1, total)} / ${total} 題（目前答對：${mockCorrect} 題）`;
+  document.getElementById('mock-progress-fill').style.width = pct + '%';
+}
+
+// 初級模擬考：純字母聽音辨認隨機 20 題（四選一）
+function startBeginnerMock() {
+  const qs = [];
+  for (let i = 0; i < 20; i++) {
+    const target = ALPHABET[Math.floor(Math.random() * 26)];
+    const opts = [target];
+    while (opts.length < 4) {
+      const r = ALPHABET[Math.floor(Math.random() * 26)];
+      if (!opts.includes(r)) opts.push(r);
+    }
+    opts.sort(() => Math.random() - 0.5);
+    qs.push({
+      type: 'letter_choice',
+      audio: target.toLowerCase(),
+      opts,
+      ans: target,
+      zh: `字母 ${target} / ${target.toLowerCase()}`
+    });
+  }
+
+  mockQuestions = qs;
+  mockIdx = 0;
+  mockCorrect = 0;
+  mockWrongList = [];
+  mockLocked = false;
+  document.getElementById('mock-title').textContent = '初級模擬試題（字母聽音辨認 20 題）';
+  showView('view-mock');
+  renderBeginnerMockQ();
+}
+
+function renderBeginnerMockQ() {
+  const body = document.getElementById('mock-body');
+  document.getElementById('mock-feedback').classList.add('hidden');
+  if (mockIdx >= mockQuestions.length) return finishMock('初級');
+
+  mockLocked = false;
+  const q = mockQuestions[mockIdx];
+  updateMockProgressUI('字母聽音辨認 ｜ ');
+
+  body.innerHTML = `
+    <div style="text-align:center; margin:14px 0 18px;">
+      <button class="btn btn-primary btn-lg" type="button" onclick="speakText(mockQuestions[mockIdx].audio)">🔊 播放字母讀音</button>
+    </div>
+    <div class="grid-2" id="mock-opts">
+      ${q.opts.map((o) => `
+        <button class="opt-btn" type="button" data-val="${o}" onclick="submitMockChoice(this)">${o} / ${o.toLowerCase()}</button>
+      `).join('')}
+    </div>`;
+  setTimeout(() => speakText(q.audio), 260);
+}
+
+// 中 / 高 / 優級模擬考：從該級 100 單字隨機抽 20 題（聽選 + 聽拼）
+function startVocabMock() {
+  const shuffled = [...VOCAB_MAP[selectedLevel]].sort(() => Math.random() - 0.5).slice(0, 20);
+  mockQuestions = shuffled.map((item) => {
+    const type = Math.random() > 0.5 ? 'listen_choice' : 'listen_type';
+    const opts = [item.w];
+    while (opts.length < 4) {
+      const r = VOCAB_MAP[selectedLevel][Math.floor(Math.random() * VOCAB_MAP[selectedLevel].length)].w;
+      if (!opts.includes(r)) opts.push(r);
+    }
+    opts.sort(() => Math.random() - 0.5);
+    return { type, word: item.w, ans: item.w, zh: item.zh, opts };
+  });
+
+  mockIdx = 0;
+  mockCorrect = 0;
+  mockWrongList = [];
+  mockLocked = false;
+  document.getElementById('mock-title').textContent = `${selectedLevel}模擬試題（隨機 20 題）`;
+  showView('view-mock');
+  renderVocabMockQ();
+}
+
+function renderVocabMockQ() {
+  const body = document.getElementById('mock-body');
+  document.getElementById('mock-feedback').classList.add('hidden');
+  if (mockIdx >= mockQuestions.length) return finishMock(selectedLevel);
+
+  mockLocked = false;
+  const q = mockQuestions[mockIdx];
+  updateMockProgressUI('');
+
+  if (q.type === 'listen_choice') {
+    body.innerHTML = `
+      <div style="text-align:center; margin:14px 0 18px;">
+        <button class="btn btn-primary btn-lg" type="button" onclick="speakText(mockQuestions[mockIdx].word)">🔊 聽單字選出正確選項</button>
+      </div>
+      <div class="grid-2" id="mock-opts">
+        ${q.opts.map((o) => `
+          <button class="opt-btn" type="button" data-val="${escapeHtml(o)}" onclick="submitMockChoice(this)">${escapeHtml(o)}</button>
+        `).join('')}
+      </div>`;
+  } else {
+    body.innerHTML = `
+      <div style="text-align:center; margin:14px 0;">
+        <button class="btn btn-primary btn-lg" type="button" onclick="speakText(mockQuestions[mockIdx].word)">🔊 聽單字拼出英文</button>
+        <div class="sub-display" style="margin-top:10px;">中文提示：<strong>${escapeHtml(q.zh)}</strong></div>
+      </div>
+      <form onsubmit="submitMockType(event)" style="max-width:440px; margin:0 auto;">
+        <input type="text" id="mock-type-ans" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="請輸入英文單字..." style="text-align:center; font-size:1.3rem;">
+        <div style="text-align:center;">
+          <button class="btn btn-primary btn-lg" style="width:100%;" type="submit">送出答案</button>
+        </div>
+      </form>`;
+    setTimeout(() => {
+      const inp = document.getElementById('mock-type-ans');
+      if (inp) inp.focus();
+    }, 100);
+  }
+  setTimeout(() => speakText(q.word), 260);
+}
+
+function submitMockChoice(btnEl) {
+  if (mockLocked) return;
+  mockLocked = true;
+
+  const q = mockQuestions[mockIdx];
+  const pick = btnEl.dataset.val;
+  const ok = pick === q.ans;
+
+  if (ok) {
+    mockCorrect++;
+    btnEl.classList.add('opt-correct');
+  } else {
+    btnEl.classList.add('opt-wrong');
+    mockWrongList.push({ qNo: mockIdx + 1, ans: q.ans, zh: q.zh, yours: pick });
+    document.querySelectorAll('#mock-opts .opt-btn').forEach((b) => {
+      if (b.dataset.val === q.ans) b.classList.add('opt-correct');
+    });
+  }
+
+  setTimeout(() => {
+    mockIdx++;
+    if (selectedLevel === '初級') renderBeginnerMockQ();
+    else renderVocabMockQ();
+  }, 420);
+}
+
+function submitMockType(e) {
+  if (e) e.preventDefault();
+  if (mockLocked) return;
+  mockLocked = true;
+
+  const q = mockQuestions[mockIdx];
+  const rawVal = (document.getElementById('mock-type-ans').value || '').trim();
+  const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const ok = norm(rawVal) === norm(q.ans);
+
+  if (ok) {
+    mockCorrect++;
+  } else {
+    mockWrongList.push({ qNo: mockIdx + 1, ans: q.ans, zh: q.zh, yours: rawVal || '(未作答)' });
+  }
+
+  mockIdx++;
+  renderVocabMockQ();
+}
+
+async function finishMock(level) {
+  const total = mockQuestions.length;
+  const pct = Math.round((mockCorrect / total) * 100);
+  const passed = pct >= 90;
+
+  document.getElementById('mock-progress').textContent = '測驗完成';
+  document.getElementById('mock-progress-fill').style.width = '100%';
+
+  const wrongHtml = mockWrongList.length
+    ? `
+      <div style="text-align:left; margin-top:20px;">
+        <h3 style="margin:0 0 8px;">📖 錯題訂正複習（共 ${mockWrongList.length} 題）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>題號</th><th>正確答案</th><th>中文/說明</th><th>您的作答</th><th>聽發音</th></tr></thead>
+            <tbody>
+              ${mockWrongList.map((w) => `
+                <tr>
+                  <td>第 ${w.qNo} 題</td>
+                  <td><strong style="color:var(--success);">${escapeHtml(w.ans)}</strong></td>
+                  <td>${escapeHtml(w.zh)}</td>
+                  <td style="color:var(--danger);">${escapeHtml(w.yours)}</td>
+                  <td><button class="btn btn-sm btn-outline" type="button" data-speak="${escapeHtml(w.ans.length === 1 ? w.ans.toLowerCase() : w.ans)}" onclick="speakText(this.dataset.speak)">🔊</button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`
+    : '<p style="color:var(--success); font-weight:700;">🌟 太厲害了！20 題全部答對！</p>';
+
+  document.getElementById('mock-body').innerHTML = `
+    <div style="text-align:center; padding:12px 4px;">
+      <div style="font-size:3.2rem; line-height:1;">${passed ? '🎉' : '💪'}</div>
+      <h2 style="margin:12px 0 6px;">${escapeHtml(level)}模擬試題成績：${pct}%（答對 ${mockCorrect} / ${total} 題）</h2>
+      <p style="font-size:1.15rem; color:${passed ? 'var(--success)' : 'var(--danger)'}; font-weight:800; margin:6px 0 14px;">
+        ${passed ? '恭喜通過（達 90% 門檻，答對 18 題以上）！' : '未達 90% 通過門檻（需答對 18 題），再接再厲！'}
+      </p>
+      <div id="mock-save-status" class="feedback-box fb-info" style="max-width:440px; margin:0 auto 18px;">☁️ 正在同步成績至雲端試算表...</div>
+      <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-lg" type="button" onclick="goHome()">返回主選單</button>
+        <button class="btn btn-outline btn-lg" type="button" onclick="openRecords()">📊 查看我的紀錄</button>
+      </div>
+      ${wrongHtml}
+    </div>`;
+
+  const saveRes = await callBackend('saveMock', {
+    studentId: currentUser.studentId,
+    className: currentUser.className,
+    name: currentUser.name,
+    level,
+    correctCount: mockCorrect,
+    totalCount: total
+  });
+
+  const saveStatusEl = document.getElementById('mock-save-status');
+  if (saveStatusEl) {
+    if (saveRes && saveRes.success) {
+      saveStatusEl.className = 'feedback-box fb-ok';
+      saveStatusEl.textContent = isDemoMode
+        ? '✅ 成績已記錄於本次離線體驗紀錄中'
+        : '✅ 成績已成功同步至「校內英檢資料」試算表！';
+    } else {
+      saveStatusEl.className = 'feedback-box fb-err';
+      saveStatusEl.textContent = '⚠️ 成績同步失敗：' + ((saveRes && saveRes.message) || '請檢查網路連線');
+    }
+  }
+}
+</script>
+</body>
+</html>
