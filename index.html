@@ -625,6 +625,70 @@
       margin-bottom: 4px;
     }
 
+    .dictation-card {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1.5px solid #bfdbfe;
+      text-align: center;
+    }
+
+    .dictation-title {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--primary-dark);
+      margin-bottom: 6px;
+    }
+
+    .dictation-desc {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+
+    .dictation-row {
+      display: flex;
+      gap: 8px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .dictation-row input {
+      margin-bottom: 0 !important;
+      flex: 1;
+      text-align: center;
+    }
+
+    .diag-log {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+      transition: width 0.08s linear;
+    }
+
     .hidden { display: none !important; }
 
     @media (max-width: 768px) {
@@ -1003,7 +1067,12 @@ let micPermState = 'unknown'; // 'unknown' | 'prompt' | 'granted' | 'denied'
 let activeRecognition = null;
 let recognitionTimeoutId = null;
 let preferredEnVoice = null;
-let ttsUnlocked = false;
+let ttsUsedInSession = false;
+let speechDiagEvents = [];
+let micTestStream = null;
+let micTestCtx = null;
+let micTestRaf = null;
+let micTestStopTimer = null;
 
 // 手寫板與 OCR Worker 狀態
 let currentCanvas = null;
@@ -1302,7 +1371,8 @@ function requestMicPermissionDesktop() {
 
 function showView(id) {
   stopActiveRecognition(true);
-  if ('speechSynthesis' in window) {
+  stopMicLevelTest();
+  if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
     try { window.speechSynthesis.cancel(); } catch (_e) {}
   }
   ['view-login', 'view-home', 'view-practice', 'view-mock', 'view-records'].forEach((v) => {
@@ -1332,27 +1402,30 @@ function initSpeechVoices() {
 }
 
 /**
- * iOS Safari 需要在使用者點擊互動中解鎖 speechSynthesis
+ * 嘗試設定 iOS 17+ WebKit AudioSession 為 play-and-record，減少 TTS 與錄音搶佔問題
  */
-function unlockTtsOnGesture() {
-  if (ttsUnlocked || !('speechSynthesis' in window)) return;
+function ensurePlayAndRecordAudioSession() {
   try {
-    const silent = new SpeechSynthesisUtterance('');
-    silent.volume = 0;
-    window.speechSynthesis.speak(silent);
-    ttsUnlocked = true;
+    if ('audioSession' in navigator && navigator.audioSession) {
+      navigator.audioSession.type = 'play-and-record';
+    }
   } catch (_e) {}
 }
 
 /**
  * 語音合成朗讀
  * 核心規則：朗讀單一字母時，統一轉為小寫朗讀，避免系統唸出 "capital" 前綴
+ * 注意：不在登入或切換選單時偷偷呼叫 speechSynthesis.speak('')，避免觸發 iOS WebKit Bug #317741 鎖死後續錄音！
  */
 function speakText(text, rate = 0.85) {
   if (!('speechSynthesis' in window)) return;
   stopActiveRecognition(true);
+  stopMicLevelTest();
+  ensurePlayAndRecordAudioSession();
   try {
-    window.speechSynthesis.cancel();
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      window.speechSynthesis.cancel();
+    }
     let readText = String(text || '').trim();
     if (readText.length === 1 && /^[a-zA-Z]$/.test(readText)) {
       readText = readText.toLowerCase();
@@ -1361,6 +1434,7 @@ function speakText(text, rate = 0.85) {
     utter.lang = 'en-US';
     utter.rate = rate;
     if (preferredEnVoice) utter.voice = preferredEnVoice;
+    ttsUsedInSession = true;
     window.speechSynthesis.speak(utter);
   } catch (e) {
     console.warn('TTS error:', e);
@@ -1412,6 +1486,130 @@ function evaluateSpeechTranscripts(transcripts, target, isLetter) {
   return { spoken: bestText, score, passed: score >= 90 };
 }
 
+function logSpeechDiag(msg) {
+  const now = new Date();
+  const ts = `${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}.${String(now.getMilliseconds()).padStart(3, '0')}`;
+  speechDiagEvents.push(`[${ts}] ${msg}`);
+  if (speechDiagEvents.length > 14) speechDiagEvents.shift();
+  const el = document.getElementById('speech-diag-log');
+  if (el) {
+    const header = `瀏覽器: ${ENV.isIOS ? (ENV.isIOSChrome ? 'iOS Chrome (WKWebView)' : (ENV.isSafari ? 'iOS Safari' : 'iOS 其他')) : '非 iOS'} | SR API: ${ENV.hasSpeechRecognition ? '支援' : '不支援'} | AudioSession: ${('audioSession' in navigator) ? (navigator.audioSession.type || '支援') : '無'}`;
+    el.textContent = header + '\n' + speechDiagEvents.join('\n');
+  }
+}
+
+/**
+ * 當 iOS Safari 發生 WebKit Bug #317741（播放 TTS 後 AVAudioSession 鎖死導致靜默收不到聲音）時，
+ * 透過短暫開關一次 getUserMedia 音訊軌強制喚醒系統音訊通道回 PlayAndRecord。
+ */
+async function resetIosAudioSession() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+  try {
+    ensurePlayAndRecordAudioSession();
+    logSpeechDiag('執行 iOS 音訊通道重設 (getUserMedia jolt)...');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    logSpeechDiag('iOS 音訊通道重設完成');
+    return true;
+  } catch (err) {
+    logSpeechDiag('音訊通道重設失敗: ' + (err && err.name ? err.name : err));
+    return false;
+  }
+}
+
+function stopMicLevelTest() {
+  if (micTestStopTimer) {
+    clearTimeout(micTestStopTimer);
+    micTestStopTimer = null;
+  }
+  if (micTestRaf) {
+    cancelAnimationFrame(micTestRaf);
+    micTestRaf = null;
+  }
+  if (micTestStream) {
+    micTestStream.getTracks().forEach((t) => t.stop());
+    micTestStream = null;
+  }
+  if (micTestCtx) {
+    try { micTestCtx.close(); } catch (_e) {}
+    micTestCtx = null;
+  }
+  const btn = document.getElementById('btn-mic-meter');
+  if (btn) btn.textContent = '🎚️ 測試麥克風是否有收音（並重設 iOS 音訊）';
+  const fill = document.getElementById('mic-meter-fill');
+  if (fill) fill.style.width = '0%';
+}
+
+async function toggleMicLevelTest() {
+  if (micTestStream) {
+    stopMicLevelTest();
+    return;
+  }
+  stopActiveRecognition(true);
+  const btn = document.getElementById('btn-mic-meter');
+  const statusEl = document.getElementById('mic-meter-status');
+  const fill = document.getElementById('mic-meter-fill');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (statusEl) statusEl.textContent = '❌ 此瀏覽器不支援 getUserMedia 麥克風測試。';
+    return;
+  }
+
+  try {
+    ensurePlayAndRecordAudioSession();
+    if (btn) btn.textContent = '⏹ 停止音量測試';
+    if (statusEl) statusEl.textContent = '🎙 請對著手機講話，觀察下方綠色音量條是否有跳動（5 秒後自動停止）...';
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micTestStream = stream;
+    markMicVerified();
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    micTestCtx = ctx;
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    let peak = 0;
+    const tick = () => {
+      if (!micTestStream) return;
+      analyser.getByteTimeDomainData(data);
+      let maxDev = 0;
+      for (let i = 0; i < data.length; i++) {
+        const dev = Math.abs(data[i] - 128);
+        if (dev > maxDev) maxDev = dev;
+      }
+      const pct = Math.min(100, Math.round((maxDev / 64) * 100));
+      if (pct > peak) peak = pct;
+      if (fill) fill.style.width = pct + '%';
+      if (statusEl) {
+        statusEl.textContent = peak >= 12
+          ? `✅ 硬體麥克風收音正常！（目前音量 ${pct}%，最高 ${peak}%）`
+          : `🎙 正在偵測麥克風音量（目前 ${pct}%）... 請靠近麥克風說「Hello」`;
+      }
+      micTestRaf = requestAnimationFrame(tick);
+    };
+    tick();
+    logSpeechDiag('啟動麥克風硬體音量測試');
+    micTestStopTimer = setTimeout(() => {
+      stopMicLevelTest();
+      if (statusEl) {
+        statusEl.textContent = peak >= 12
+          ? `✅ 測試完成：iPhone 麥克風硬體正常（最高 ${peak}%）！請再試上方語音辨識，或直接使用「iPhone 鍵盤 🎙️ 聽寫模式」。`
+          : '⚠️ 5 秒內音量幾乎為 0，請確認手機麥克風孔未被遮擋、藍牙耳機未搶佔收音，或重開 Safari。';
+      }
+    }, 5500);
+  } catch (err) {
+    stopMicLevelTest();
+    if (statusEl) statusEl.textContent = '❌ 無法開啟麥克風：' + (err && err.message ? err.message : err);
+    logSpeechDiag('音量測試失敗: ' + (err && err.name ? err.name : err));
+  }
+}
+
 function stopActiveRecognition(abortMode = false) {
   if (recognitionTimeoutId) {
     clearTimeout(recognitionTimeoutId);
@@ -1429,10 +1627,10 @@ function stopActiveRecognition(abortMode = false) {
 
 /**
  * iPhone Safari & 跨瀏覽器最佳化語音辨識：
- * 1. 必須在按鈕 click 事件中「同步」呼叫 recog.start()，不可先 await getUserMedia()
- * 2. 開始前先 cancel() 正在播放的 TTS，避免 iOS 音訊會話衝突
- * 3. 開啟 interimResults 即時顯示辨識文字，若 iOS 未回傳 final 就結束，自動取最後一次 interim 評分
- * 4. 支援再按一次手動停止評分 + 6.5 秒安全逾時避免卡死
+ * 1. 絕不預先執行 silent TTS，避免觸發 WebKit Bug #317741 鎖死 AVAudioSession
+ * 2. 必須在按鈕 click 事件中「同步」呼叫 recog.start()，並設定 navigator.audioSession.type = 'play-and-record'
+ * 3. 完整監聽 audiostart / soundstart / speechstart / result / nomatch / error / end 事件並顯示即時狀態
+ * 4. 走訪所有 event.results，並於 iOS 發生靜默無聲時自動執行音訊通道重設與顯示鍵盤 🎙️ 聽寫備援
  */
 function startSpeechCheck(target, isLetter, onResult) {
   const btn = document.getElementById('mic-btn');
@@ -1440,15 +1638,23 @@ function startSpeechCheck(target, isLetter, onResult) {
 
   // 若正在聆聽中，使用者再按一次按鈕 -> 立即停止並結算
   if (activeRecognition) {
+    logSpeechDiag('使用者手動停止收音');
     try { activeRecognition.stop(); } catch (_e) {}
     return;
   }
 
+  stopMicLevelTest();
+  speechDiagEvents = [];
+
   const SR = ENV.SpeechRecognitionCtor;
   if (!SR) {
+    logSpeechDiag('不支援 SpeechRecognition API');
     showMicBannerForSpeaking();
+    revealDictationFallback();
     onResult({
-      spoken: '(此瀏覽器不支援語音辨識，iPhone 請使用 Safari 開啟)',
+      spoken: ENV.isIOS
+        ? '(此 iPhone 瀏覽器不支援網頁語音辨識，請改用 Safari，或直接使用下方「iPhone 鍵盤 🎙️ 聽寫模式」)'
+        : '(此瀏覽器不支援語音辨識，請改用 Chrome / Edge / Safari)',
       score: 0,
       passed: false,
       isSystemError: true
@@ -1456,20 +1662,24 @@ function startSpeechCheck(target, isLetter, onResult) {
     return;
   }
 
-  // 關鍵：先停止 TTS，避免 iOS AVAudioSession 搶佔或收到自己喇叭聲音
-  if ('speechSynthesis' in window) {
+  // 僅在 TTS 真的播放中時才呼叫 cancel()，避免無故碰觸 iOS 音訊通道
+  if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
     try { window.speechSynthesis.cancel(); } catch (_e) {}
   }
+
+  ensurePlayAndRecordAudioSession();
 
   const recog = new SR();
   recog.lang = 'en-US';
   recog.continuous = false;
   recog.interimResults = true;
-  recog.maxAlternatives = 5;
+  recog.maxAlternatives = ENV.isIOS ? 1 : 5;
 
   activeRecognition = recog;
   let settled = false;
   let latestTranscripts = [];
+  let sawAudioStart = false;
+  let sawSpeechStart = false;
 
   const resetMicButton = () => {
     if (btn) {
@@ -1497,41 +1707,80 @@ function startSpeechCheck(target, isLetter, onResult) {
     btn.classList.add('btn-recording');
   }
   if (liveBox) {
-    liveBox.textContent = '🎙 請靠近麥克風清楚唸出英文...';
+    liveBox.textContent = '⏳ 正在啟動麥克風...';
   }
 
   recog.onstart = () => {
-    // 一旦成功啟動錄音，立即確認麥克風可用並隱藏提示條
+    logSpeechDiag('onstart (辨識服務已啟動)');
     markMicVerified();
-    // 6.5 秒安全逾時，防止 iOS Safari 靜默卡在聆聽中
+    if (liveBox) {
+      liveBox.textContent = '🟢 麥克風已就緒，請靠近清楚唸出英文...';
+    }
+    // 7 秒安全逾時，防止 iOS Safari 靜默卡死
     recognitionTimeoutId = setTimeout(() => {
+      logSpeechDiag('7s 逾時，呼叫 stop()');
       try { recog.stop(); } catch (_e) {}
-    }, 6500);
+    }, 7000);
+  };
+
+  recog.onaudiostart = () => {
+    sawAudioStart = true;
+    logSpeechDiag('onaudiostart (已連上麥克風音訊)');
+    if (liveBox) liveBox.textContent = '🟢 正在收音中，請唸出英文！';
+  };
+
+  recog.onsoundstart = () => {
+    logSpeechDiag('onsoundstart (偵測到聲音)');
+    if (liveBox) liveBox.textContent = '🔊 聽到聲音了，正在辨識...';
+  };
+
+  recog.onspeechstart = () => {
+    sawSpeechStart = true;
+    logSpeechDiag('onspeechstart (偵測到人聲)');
+    if (liveBox) liveBox.textContent = '🗣️ 偵測到人聲，唸完後稍候或按紅色按鈕結算...';
+  };
+
+  recog.onnomatch = () => {
+    logSpeechDiag('onnomatch (無法比對字詞)');
   };
 
   recog.onresult = (event) => {
-    const resultIdx = event.results.length - 1;
-    const resList = event.results[resultIdx];
-    const transcripts = [];
-    for (let i = 0; i < resList.length; i++) {
-      const t = (resList[i].transcript || '').trim();
-      if (t) transcripts.push(t);
-    }
-    if (transcripts.length > 0) {
-      latestTranscripts = transcripts;
-      if (liveBox) {
-        liveBox.textContent = `即時聽到：「${transcripts[0]}」`;
+    const collected = [];
+    let combinedBest = '';
+    let hasFinal = false;
+
+    for (let r = 0; r < event.results.length; r++) {
+      const resList = event.results[r];
+      if (resList.isFinal) hasFinal = true;
+      if (resList[0] && resList[0].transcript) {
+        combinedBest += (combinedBest ? ' ' : '') + resList[0].transcript.trim();
+      }
+      for (let i = 0; i < resList.length; i++) {
+        const t = (resList[i].transcript || '').trim();
+        if (t && !collected.includes(t)) collected.push(t);
       }
     }
-    if (resList.isFinal) {
-      const evalRes = evaluateSpeechTranscripts(latestTranscripts, target, isLetter);
-      finalize(evalRes);
+
+    if (combinedBest && !collected.includes(combinedBest)) {
+      collected.unshift(combinedBest);
+    }
+
+    if (collected.length > 0) {
+      latestTranscripts = collected;
+      logSpeechDiag(`onresult (final=${hasFinal}): "${collected[0]}"`);
+      if (liveBox) {
+        liveBox.textContent = `即時聽到：「${collected[0]}」`;
+      }
+    }
+
+    if (hasFinal && latestTranscripts.length > 0) {
+      finalize(evaluateSpeechTranscripts(latestTranscripts, target, isLetter));
     }
   };
 
   recog.onerror = (event) => {
     const code = event.error || 'unknown';
-    // 若使用者按停止觸發 aborted 且已有聽到內容，仍給予評分
+    logSpeechDiag(`onerror: ${code}`);
     if (code === 'aborted' && latestTranscripts.length > 0) {
       finalize(evaluateSpeechTranscripts(latestTranscripts, target, isLetter));
       return;
@@ -1540,39 +1789,54 @@ function startSpeechCheck(target, isLetter, onResult) {
     if (code === 'not-allowed' || code === 'service-not-allowed') {
       micPermState = 'denied';
       showMicBannerForSpeaking();
+      revealDictationFallback();
       hint = ENV.isIOS
-        ? '麥克風或聽寫權限未開啟：請允許 Safari 麥克風，並確認 iPhone「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟'
-        : '麥克風權限被阻擋，請點網址列左側將麥克風設為允許';
+        ? 'Safari 麥克風或 iPhone「聽寫」權限受限（代碼：' + code + '）。請確認「設定 → 一般 → 鍵盤 → 啟用聽寫」已開啟，或直接使用下方「iPhone 鍵盤 🎙️ 聽寫模式」'
+        : '麥克風權限被阻擋（代碼：' + code + '），請點網址列左側將麥克風設為允許';
     } else if (code === 'no-speech') {
-      hint = '沒有聽到聲音，請靠近麥克風再唸一次';
+      revealDictationFallback();
+      hint = '沒有收到清晰人聲（no-speech），請靠近麥克風大聲唸出，或使用下方「iPhone 鍵盤 🎙️ 聽寫模式」';
     } else if (code === 'audio-capture') {
-      hint = '找不到可用的麥克風，請確認裝置麥克風未被其他程式佔用';
+      revealDictationFallback();
+      hint = '無法擷取麥克風音訊（audio-capture），請確認未連接其他藍牙裝置或改用下方鍵盤 🎙️ 聽寫模式';
     } else if (code === 'network') {
-      hint = '語音辨識網路連線異常，請確認網路後再試';
+      hint = '語音辨識網路連線異常（network），請確認網路後再試';
     }
     if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
     finalize({ spoken: `(${hint})`, score: 0, passed: false, isSystemError: true });
   };
 
   recog.onend = () => {
+    logSpeechDiag(`onend (settled=${settled}, audio=${sawAudioStart}, speech=${sawSpeechStart}, count=${latestTranscripts.length})`);
     if (!settled) {
       if (latestTranscripts.length > 0) {
         // iOS Safari 常見情況：已有 interim 辨識結果但未送出 final 就結束
         finalize(evaluateSpeechTranscripts(latestTranscripts, target, isLetter));
       } else {
-        const hint = '沒有偵測到語音，請按一下麥克風後再唸一次';
-        if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
-        finalize({ spoken: `(${hint})`, score: 0, passed: false, isSystemError: true });
+        revealDictationFallback();
+        if (ENV.isIOS && !sawSpeechStart) {
+          // 疑似遭遇 iOS Safari WebKit Bug #317741：自動重設音訊通道供下一次點擊使用
+          resetIosAudioSession();
+          const hint = 'iPhone 網頁語音未收到聲音（Safari 已知音訊通道問題）。系統已自動重設音訊，請再按一次麥克風，或直接使用下方「iPhone 鍵盤 🎙️ 聽寫模式」！';
+          if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
+          finalize({ spoken: '(iPhone 未收到語音，已重設音訊通道，可改用下方鍵盤🎙️聽寫)', score: 0, passed: false, isSystemError: true });
+        } else {
+          const hint = '沒有偵測到語音，請靠近麥克風再唸一次（單一字母建議拉長音，或改用下方鍵盤 🎙️ 聽寫模式）';
+          if (liveBox) liveBox.textContent = `⚠️ ${hint}`;
+          finalize({ spoken: `(${hint})`, score: 0, passed: false, isSystemError: true });
+        }
       }
     }
   };
 
   try {
+    logSpeechDiag('呼叫 recog.start()...');
     recog.start();
   } catch (startErr) {
-    console.warn('recog.start error:', startErr);
+    logSpeechDiag('recog.start 例外: ' + (startErr && startErr.message ? startErr.message : startErr));
+    revealDictationFallback();
     finalize({
-      spoken: '(無法啟動語音辨識，請再按一次或重新整理頁面)',
+      spoken: '(無法啟動語音辨識，請再按一次或使用下方鍵盤 🎙️ 聽寫模式)',
       score: 0,
       passed: false,
       isSystemError: true
@@ -1767,7 +2031,6 @@ function applyLoggedInUI() {
 
 async function handleLogin(e) {
   if (e) e.preventDefault();
-  unlockTtsOnGesture();
 
   const id = document.getElementById('login-id').value.trim();
   const pwd = document.getElementById('login-pwd').value.trim();
@@ -1803,7 +2066,6 @@ async function handleLogin(e) {
 }
 
 function enterDemoMode() {
-  unlockTtsOnGesture();
   isDemoMode = true;
   sessionToken = 'demo';
   currentUser = {
@@ -1923,7 +2185,6 @@ async function executeClearRecords() {
 
 // ==================== 8. 選單與各級練習模式 ====================
 function selectLevel(level) {
-  unlockTtsOnGesture();
   selectedLevel = level;
   document.getElementById('selected-level-name').textContent = level;
 
@@ -1971,16 +2232,69 @@ function savePracticeAsync(level, practiceType, target, result, passed) {
   }).catch((e) => console.warn('savePractice error:', e));
 }
 
+function revealDictationFallback() {
+  const el = document.getElementById('ios-dictation-box');
+  if (el) el.classList.remove('hidden');
+}
+
+function submitDictationSpeak(e) {
+  if (e) e.preventDefault();
+  if (!currentPracticeState) return;
+  const inputEl = document.getElementById('ios-dictation-input');
+  const raw = (inputEl ? inputEl.value : '').trim();
+  if (!raw) {
+    setFeedback('practice-feedback', 'err', '🎙 請先點輸入框，按 iPhone 鍵盤右下角 🎙️ 唸出英文後再按評分！');
+    return;
+  }
+
+  const isLetter = currentPracticeState.level === '初級';
+  const target = isLetter ? currentPracticeState.letter : currentPracticeState.target;
+  const res = evaluateSpeechTranscripts([raw], target, isLetter);
+
+  if (isLetter) {
+    if (res.passed) {
+      setFeedback('practice-feedback', 'ok', `✅ 通過！鍵盤語音辨識結果：「${res.spoken}」`);
+    } else {
+      setFeedback('practice-feedback', 'err', `❌ 再試一次！鍵盤語音辨識結果：「${res.spoken}」`);
+    }
+    savePracticeAsync('初級', '字母發音', target, res.spoken, res.passed);
+  } else {
+    if (res.passed) {
+      setFeedback('practice-feedback', 'ok', `✅ 通過！相似度 ${res.score}%（鍵盤語音辨識：「${res.spoken}」）`);
+    } else {
+      setFeedback('practice-feedback', 'err', `❌ 未達 90%，相似度 ${res.score}%（鍵盤語音辨識：「${res.spoken}」），請再唸一次！`);
+    }
+    savePracticeAsync(currentPracticeState.level, '單字發音', target, `${res.spoken} (${res.score}%)`, res.passed);
+  }
+
+  if (inputEl) inputEl.value = '';
+}
+
 function buildIosSpeechHelpDetails() {
+  const showByDefault = ENV.isIOS || !ENV.hasSpeechRecognition;
   return `
+    <div id="ios-dictation-box" class="dictation-card ${showByDefault ? '' : 'hidden'}">
+      <div class="dictation-title">📱 iPhone / iPad 穩定語音模式（使用鍵盤右下角 🎙️ 聽寫）</div>
+      <div class="dictation-desc">若上方網頁錄音鈕受 iOS Safari 音訊限制影響，請直接點下方輸入框 → 按 iPhone <strong>英文鍵盤右下角 🎙️ 麥克風</strong>唸出題目，再按「評分」（100% 相容所有 iPhone Safari / Chrome）：</div>
+      <form class="dictation-row" onsubmit="submitDictationSpeak(event)">
+        <input id="ios-dictation-input" type="text" lang="en-US" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="點此 → 按鍵盤 🎙️ 唸出英文">
+        <button class="btn btn-success btn-sm" type="submit" style="white-space:nowrap;">送出評分</button>
+      </form>
+    </div>
+
     <details class="helper-list">
-      <summary>📱 iPhone / iPad 無法收音？點此看 30 秒設定教學</summary>
+      <summary>🔧 iPhone 收音診斷與麥克風測試（含設定檢查）</summary>
+      <div style="margin-top:10px;">
+        <button id="btn-mic-meter" class="btn btn-sm btn-outline" type="button" onclick="toggleMicLevelTest()">🎚️ 測試麥克風是否有收音（並重設 iOS 音訊）</button>
+        <div id="mic-meter-status" style="font-size:0.84rem; margin-top:6px; color:var(--text-secondary);">按下上方按鈕並講話，可確認 iPhone 麥克風硬體是否正常收音。</div>
+        <div class="meter-track"><div id="mic-meter-fill" class="meter-fill"></div></div>
+      </div>
       <ul>
-        <li>請優先使用 <strong>Safari</strong> 瀏覽器開啟本網站（勿留在 LINE 內建視窗）。</li>
-        <li>前往 iPhone「<strong>設定 → 一般 → 鍵盤</strong>」，確認「<strong>啟用聽寫</strong>」已開啟。</li>
-        <li>點 Safari 網址列左側設定圖示，確認「<strong>麥克風</strong>」已設為「允許」。</li>
-        <li>按下錄音鍵後，清楚唸出字母或單字；若未自動結束，再按一次紅色按鈕即可立即評分。</li>
+        <li>若使用 iPhone，建議開啟 <strong>Safari</strong>（iPhone 版 Chrome 的網頁語音辨識常受 iOS 系統限制），或直接使用上方<strong>鍵盤 🎙️ 聽寫模式</strong>。</li>
+        <li>請確認 iPhone「<strong>設定 → 一般 → 鍵盤 → 啟用聽寫</strong>」已開啟，且已新增「<strong>英文（美國）</strong>」鍵盤。</li>
+        <li>若剛按過「聽示範發音」，部分 iOS Safari 版本會暫時鎖住網頁錄音通道，可先點「測試麥克風」重設音訊，或直接用鍵盤 🎙️ 聽寫。</li>
       </ul>
+      <div id="speech-diag-log" class="diag-log">按下錄音鈕後，此處會顯示即時事件紀錄（方便回報排查）</div>
     </details>`;
 }
 
